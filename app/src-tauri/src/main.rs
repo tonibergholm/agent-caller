@@ -38,6 +38,7 @@ fn main() {
             commands::cancel_action,
             commands::escape,
             commands::mark_seen,
+            commands::open_source,
             commands::set_show_idle,
             commands::set_show_subagents,
             commands::set_show_hook_only,

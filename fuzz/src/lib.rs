@@ -94,6 +94,7 @@ pub fn assert_agent_fits(agent: Option<&acd_core::AgentObs>, req: Option<&acd_co
         role: AgentRole::Main,
         parent_title: None,
         waiting_on: None,
+        open: None,
     };
     let mut r = Registry::new("m".into());
     let mut agent = agent.cloned().unwrap_or(plain);

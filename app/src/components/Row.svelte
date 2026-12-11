@@ -3,6 +3,7 @@
   import { since } from "../lib/format";
   import { isMobile } from "../lib/platform";
   import { age } from "../lib/panel";
+  import { canOpenSource } from "../lib/keys";
   import UndoBar from "./UndoBar.svelte";
 
   // Touch layout (iOS build): no hover, no keyboard selection to reveal actions.
@@ -15,6 +16,7 @@
     oncancel,
     onreply = () => {},
     onmarkseen = () => {},
+    onopen = () => {},
   }: {
     card: CardView;
     selected: boolean;
@@ -22,6 +24,7 @@
     oncancel: (actionId: string) => void;
     onreply?: () => void;
     onmarkseen?: () => void;
+    onopen?: () => void;
   } = $props();
 
   const sourceLabel = $derived(
@@ -51,8 +54,9 @@
     </span>
   </div>
   {#if mobile && card.agent.cwd}<div class="path">{card.agent.cwd}</div>{/if}
-  {#if card.live && (selected || mobile) && (card.can_reply || card.can_mark_seen)}
+  {#if card.live && (selected || mobile) && (card.can_reply || card.can_mark_seen || canOpenSource(card))}
     <div class="more-actions">
+      {#if canOpenSource(card)}<button class="ghost" onclick={onopen}><kbd>O</kbd> Open in T3</button>{/if}
       {#if card.can_reply}<button class="ghost" onclick={onreply}><kbd>R</kbd> Reply</button>{/if}
       {#if card.can_mark_seen}<button class="ghost" onclick={onmarkseen}><kbd>E</kbd> Mark seen</button>{/if}
     </div>

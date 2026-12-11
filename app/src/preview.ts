@@ -202,6 +202,7 @@ if (scene === "attention") {
     pending: null,
     state_since: ago(70),
     waiting_on: "gcloud auth login --update-adc",
+    open: { type: "t3_thread", environment_id: "env-preview", thread_id: "thr-deploy" },
   });
   const background = mk("e3", "local", { group: "working", can_reply: true }, {
     title: "Run the soak test",

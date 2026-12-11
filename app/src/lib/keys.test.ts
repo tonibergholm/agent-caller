@@ -42,6 +42,16 @@ describe("keyboard", () => {
     expect(onKey(v, { selected: "m/b", replyFor: null }, k("e")).effect).toEqual({ kind: "markSeen", cardKey: "m/b" });
   });
 
+  test("o opens a card's agent in T3 only when the daemon gave a link", () => {
+    const linked = card({ key: "m/t" });
+    linked.agent = { ...linked.agent, source: "t3", open: { type: "t3_thread", environment_id: "env", thread_id: "t" } };
+    const lv = view({ cards: [linked, b] });
+    expect(onKey(lv, { selected: "m/t", replyFor: null }, k("o")).effect).toEqual({ kind: "openSource", cardKey: "m/t" });
+    expect(onKey(lv, { selected: "m/b", replyFor: null }, k("o")).effect).toEqual({ kind: "none" });
+    const off = view({ cards: [{ ...linked, live: false }] });
+    expect(onKey(off, { selected: "m/t", replyFor: null }, k("o")).effect).toEqual({ kind: "none" });
+  });
+
   test("Escape is always the single escape effect", () => {
     expect(onKey(v, { selected: "m/a", replyFor: "m/b" }, k("Escape")).effect).toEqual({ kind: "escape" });
     expect(onKey(view({ cards: [] }), { selected: null, replyFor: null }, k("Escape")).effect).toEqual({ kind: "escape" });

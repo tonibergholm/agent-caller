@@ -989,6 +989,7 @@ mod tests {
             role: acd_protocol::AgentRole::Main,
             parent_title: None,
             waiting_on: None,
+            open: None,
         }));
         registry.apply(acd_core::Observation::RequestSeen(obs));
         let agent = registry.agents().remove(0);

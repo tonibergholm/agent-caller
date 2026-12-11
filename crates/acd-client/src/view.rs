@@ -351,6 +351,28 @@ pub fn inbox_answer_notice(mine: bool) -> Notice {
     }
 }
 
+/// The link that opens `target` in its source app, built here from its
+/// parts: a peer never chooses the scheme or the shape of the URL. Every
+/// byte outside the URL-safe set is percent-encoded, as T3 decodes it.
+pub fn open_url(target: &acd_protocol::OpenTarget) -> Option<String> {
+    fn enc(s: &str) -> String {
+        s.bytes()
+            .map(|b| match b {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+                _ => format!("%{b:02X}"),
+            })
+            .collect()
+    }
+    match target {
+        acd_protocol::OpenTarget::T3Thread { environment_id, thread_id }
+            if !environment_id.is_empty() && !thread_id.is_empty() =>
+        {
+            Some(format!("t3code://threads/{}/{}", enc(environment_id), enc(thread_id)))
+        }
+        _ => None,
+    }
+}
+
 pub(crate) fn group(agent: &Agent) -> CardGroup {
     if agent.pending.is_some() || agent.state == AgentState::NeedsYou {
         CardGroup::Request
@@ -1113,6 +1135,20 @@ mod tests {
             NOTICE_NOT_CONFIRMED,
             "a blank message falls back to the generic notice"
         );
+    }
+
+    #[test]
+    fn open_urls_are_built_from_parts_and_encoded() {
+        use acd_protocol::OpenTarget::*;
+        let t = |e: &str, t: &str| T3Thread { environment_id: e.into(), thread_id: t.into() };
+        assert_eq!(open_url(&t("env-1", "thr_2")).as_deref(), Some("t3code://threads/env-1/thr_2"));
+        // A hostile id cannot add a path, a query or another scheme.
+        assert_eq!(
+            open_url(&t("e/../x", "t?u=https://evil#f")).as_deref(),
+            Some("t3code://threads/e%2F..%2Fx/t%3Fu%3Dhttps%3A%2F%2Fevil%23f")
+        );
+        assert_eq!(open_url(&t("", "t")), None);
+        assert_eq!(open_url(&Unknown), None);
     }
 
     #[test]

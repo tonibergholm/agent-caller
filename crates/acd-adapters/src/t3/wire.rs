@@ -8,6 +8,15 @@ use sha2::{Digest, Sha256};
 pub const SUBSCRIBE_SHELL: &str = "orchestration.subscribeShell";
 pub const SUBSCRIBE_THREAD: &str = "orchestration.subscribeThread";
 pub const DISPATCH: &str = "orchestration.dispatchCommand";
+pub const GET_CONFIG: &str = "server.getConfig";
+
+/// T3's environment id from a `server.getConfig` result, when it is an id
+/// acd can pass on: at most 128 bytes, no control or invisible characters.
+pub fn environment_id(config: &Value) -> Option<String> {
+    let id = config.get("environment")?.get("environmentId")?.as_str()?;
+    let ok = !id.is_empty() && id.len() <= 128 && !acd_protocol::text::has_forbidden_chars(id) && !id.chars().any(char::is_whitespace);
+    ok.then(|| id.to_owned())
+}
 pub const PING_FRAME: &str = r#"{"_tag":"Ping"}"#;
 
 #[derive(Debug, Deserialize)]
@@ -531,6 +540,16 @@ pub fn turn_item(v: &Value) -> Result<TurnItem, serde_json::Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_environment_id_is_taken_only_when_it_is_a_plain_id() {
+        let c = |id: Value| json!({"environment": {"environmentId": id}});
+        assert_eq!(environment_id(&c(json!("env-1"))), Some("env-1".into()));
+        for bad in [json!(""), json!("a b"), json!("a\u{202e}b"), json!("x".repeat(129)), json!(7)] {
+            assert_eq!(environment_id(&c(bad.clone())), None, "{bad}");
+        }
+        assert_eq!(environment_id(&json!({})), None);
+    }
 
     #[test]
     fn safe_tag_preserves_protocol_tags_and_fingerprints_other_values() {

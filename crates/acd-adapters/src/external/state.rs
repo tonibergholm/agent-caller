@@ -297,6 +297,7 @@ fn agent_obs(pid: &str, item: &Item, agent_id: &str) -> AgentObs {
         role: AgentRole::Main,
         parent_title: None,
         waiting_on: None,
+        open: None,
     }
 }
 

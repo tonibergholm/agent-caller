@@ -102,6 +102,7 @@ pub fn agent_obs(socket_hash: &str, info: &wire::AgentInfo) -> Option<AgentObs> 
         role: acd_protocol::AgentRole::Main,
         parent_title: None,
         waiting_on: None,
+        open: None,
     })
 }
 

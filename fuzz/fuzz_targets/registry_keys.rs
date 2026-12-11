@@ -45,6 +45,7 @@ fn agent(id: &str) -> AgentObs {
         role: AgentRole::Main,
         parent_title: None,
         waiting_on: None,
+        open: None,
     }
 }
 

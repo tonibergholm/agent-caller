@@ -16,6 +16,7 @@ fn agent(id: &str, can_send: bool) -> AgentObs {
         role: AgentRole::Main,
         parent_title: None,
         waiting_on: None,
+        open: None,
     }
 }
 

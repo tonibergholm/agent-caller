@@ -9,6 +9,11 @@ config and the `acd/1` protocol may change without a major version bump.
 
 ### Added
 
+- Open in T3: a T3 agent carries `Agent.open` (T3's environment id from
+  `server.getConfig` and the thread id), and the Mac card offers "Open in T3"
+  (`O`), which opens `t3code://threads/<environment>/<thread>`. The app builds
+  the link itself; a daemon never sends a URL.
+
 - Evidence beside the decision: a `Bash` permission from the Claude or Codex
   hooks carries `Request.evidence` (`command` with the hook's `cwd`), and the
   card heads the command with the directory it runs in. Additive; without it

@@ -59,6 +59,37 @@ pub fn escape(inbox: &Arc<Inbox>) -> bool {
     inbox.escape()
 }
 
+/// Opens the card's agent in its source app (T3 Code), with the link built
+/// from the daemon's ids (`acd_client::view::open_url`), never one the UI
+/// passes in. macOS only; elsewhere there is nothing to open with.
+pub fn open_source(inbox: &Arc<Inbox>, card_key: &str) -> Result<(), String> {
+    let view = inbox.view().borrow().clone();
+    let card = view.cards.iter().find(|c| c.key == card_key).ok_or("unknown card")?;
+    let url = card
+        .agent
+        .open
+        .as_ref()
+        .and_then(acd_client::view::open_url)
+        .ok_or("This agent has no link to open")?;
+    open_link(&url)
+}
+
+#[cfg(target_os = "macos")]
+fn open_link(url: &str) -> Result<(), String> {
+    // The URL starts with `t3code://`, so open(1) can never read it as an
+    // option; it hands it to the app registered for the scheme.
+    std::process::Command::new("/usr/bin/open")
+        .arg(url)
+        .status()
+        .map_err(|_| "Could not open T3 Code".to_owned())
+        .and_then(|s| if s.success() { Ok(()) } else { Err("Could not open T3 Code".into()) })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn open_link(_url: &str) -> Result<(), String> {
+    Err("Opening the source app is not supported here".into())
+}
+
 pub fn mark_seen(inbox: &Arc<Inbox>, runtime: &Handle, card_key: &str) -> Result<(), String> {
     let _runtime_guard = runtime.enter();
     inbox.mark_seen(card_key).map_err(|e| e.to_string())

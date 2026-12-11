@@ -1,3 +1,5 @@
+import type { CardView } from "./bindings/CardView";
+import { isMobile } from "./platform";
 import type { InboxView } from "./bindings/InboxView";
 
 /** How long an option that needs a second tap stays armed. */
@@ -45,11 +47,16 @@ export type Effect =
   | { kind: "submitAnswer"; cardKey: string }
   | { kind: "focusAnswer"; cardKey: string }
   | { kind: "markSeen"; cardKey: string }
+  | { kind: "openSource"; cardKey: string }
   | { kind: "submitVoice" }
   | { kind: "focusVoice" }
   | { kind: "escape" };
 
 const NONE: Effect = { kind: "none" };
+
+/** The card's agent can be opened in its source app (T3 Code, on the Mac). */
+export const canOpenSource = (card: CardView): boolean =>
+  card.live && !isMobile() && card.agent.open?.type === "t3_thread";
 
 export function fromEvent(e: KeyboardEvent): KeyInput {
   const target = e.target as HTMLElement | null;
@@ -190,6 +197,9 @@ export function onKey(
   }
   if (key === "e" && card.can_mark_seen) {
     return { state: rest, effect: { kind: "markSeen", cardKey: card.key } };
+  }
+  if (key === "o" && canOpenSource(card)) {
+    return { state: rest, effect: { kind: "openSource", cardKey: card.key } };
   }
   return { state: rest, effect: NONE };
 }
