@@ -363,11 +363,14 @@ In the sandbox, 2026-11-04:
   tablet with Android 14 (API 34), launched, and drew "No machine paired yet."
   with no crash or link error in the log. That build had `targetSdk` 28, and
   the install needed a tap on the tablet: Android 14 warned that the app was
-  built for an older version. CI cannot repeat the arm64 check, because
-  GitHub's arm64 Linux runners have no `/dev/kvm` for an emulator. Not
-  verified: this build on API 34, 35 and 37, the Keystore key being created
-  and used, the 16 KiB alignment on a 16 KiB-page device, and the sandbox's
-  stand-in link against the real bionic ABI (CI links with the real NDK).
+  built for an older version. The `minSdk` 34 / `targetSdk` 36 build was
+  checked on the same tablet the same day: it installed with no prompt, no
+  "older version" text or system dialog appeared at launch (window dump and
+  log), and it drew the first screen. CI cannot repeat the arm64 check,
+  because GitHub's arm64 Linux runners have no `/dev/kvm` for an emulator. Not
+  verified: API 35 and 37, the Keystore key being created and used, the 16
+  KiB alignment on a 16 KiB-page device, and the sandbox's stand-in link
+  against the real bionic ABI (CI links with the real NDK).
 - The Keystore: `KeystoreCipher` compiles against the API 23 `android.jar` and
   the contract is tested through the JNI with a software double. The real
   `AndroidKeyStore` provider was never called. Key invalidation (for example a
