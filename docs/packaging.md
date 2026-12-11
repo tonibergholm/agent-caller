@@ -15,17 +15,15 @@ Everything here is unsigned. See [Signing, later](#signing-later).
 | `agent-caller-git` | `packaging/arch/agent-caller-git` | the same as `agent-caller`; `provides` and `conflicts` with it |
 | `agent-caller-omarchy-git` | `packaging/arch/agent-caller-omarchy-git` | the same as `agent-caller-omarchy`; `provides` and `conflicts` with it |
 
-**Which one to build.** The `v0.9.0` tag predates `packaging/` and the
-integration-test targets `check()` runs, so a PKGBUILD that fetches it cannot
-build. Until a tag cut after the packaging merge exists, build the `-git`
-packages: their source is `git+https://github.com/tonibergholm/agent-caller.git#branch=main`
+**Which one to build.** The release packages (`agent-caller`,
+`agent-caller-omarchy`) fetch `#tag=v$pkgver` and need a tag that contains
+`packaging/`: `v0.10.0` or later. At release, bump `pkgver` in both (and
+`Cargo.toml`), tag, and build them. Their `prepare()` stops with a clear
+message when the tag has no `packaging/`, as with `v0.9.0`. The `-git`
+packages build `main`: their source is
+`git+https://github.com/tonibergholm/agent-caller.git#branch=main`
 (append `#commit=<sha>` instead to pin one commit) and `pkgver()` records the
-tag distance and commit (for example `0.9.0.r12.gabc1234`). The release
-packages (`agent-caller`, `agent-caller-omarchy`) fetch `#tag=v$pkgver` and are
-correct for a tag cut after the merge: at release, bump `pkgver` in both
-(and `Cargo.toml`), tag, and build them. Their `prepare()` stops with a clear
-message when the tag has no `packaging/`, which is what happens today with
-`pkgver=0.9.0`.
+tag distance and commit (for example `0.10.0.r12.gabc1234`).
 
 Both build with `cargo --locked` (`--frozen`
 after `cargo fetch --locked`). Neither package writes into a home directory,
@@ -73,7 +71,7 @@ option would remove the copy; it is not part of this change.
 
 ## Build and install
 
-From a checkout (use the `-git` directories until a tag with `packaging/` exists, see above):
+From a checkout (the release directories need `v0.10.0` or later, see above):
 
 ```sh
 cd packaging/arch/agent-caller

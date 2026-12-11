@@ -27,7 +27,7 @@ The Mac app is the reference client. Any other client can speak `acd/1` to
 the same daemon. The protocol is in
 [`crates/acd-protocol/PROTOCOL.md`](crates/acd-protocol/PROTOCOL.md).
 
-> **Status: pre-release (0.9.0).** Each release is published on
+> **Status: pre-release (0.10.0).** Each release is published on
 > [GitHub Releases](https://github.com/tonibergholm/agent-caller/releases)
 > as a pre-release. The macOS binaries are ad-hoc signed, and the Mac app is
 > not notarized, so macOS asks you to confirm its first launch. The Linux
@@ -129,8 +129,8 @@ its build attestation with `gh attestation verify` when `gh` is installed, and
 installs the binaries into `~/.local/bin`:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/tonibergholm/agent-caller/v0.9.0/scripts/install.sh
-sh install.sh --tag v0.9.0
+curl -fsSLO https://raw.githubusercontent.com/tonibergholm/agent-caller/v0.10.0/scripts/install.sh
+sh install.sh --tag v0.10.0
 ```
 
 Open the `.dmg` and drag the app to Applications. Because the app is not

@@ -7,7 +7,7 @@
 # step: git verifies the object ids. The tag is not GPG-checked yet because
 # releases are not signed (docs/packaging.md, "Signing, later").
 pkgname=agent-caller
-pkgver=0.9.0
+pkgver=0.10.0
 pkgrel=1
 pkgdesc='Inbox daemon (acd) for coding-agent permission requests and questions'
 arch=(x86_64 aarch64)

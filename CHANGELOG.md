@@ -7,6 +7,11 @@ config and the `acd/1` protocol may change without a major version bump.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-11
+
+Update `acd`, the Mac app, `acd-inbox` and the Omarchy plugin together: an
+older client cannot answer requests on a 0.10.0 daemon (see Security).
+
 ### Added
 
 - Android: source notes (a degraded T3, a token about to expire) show under
@@ -50,8 +55,9 @@ config and the `acd/1` protocol may change without a major version bump.
   the store fails closed; a permanently invalidated key is replaced and the
   user is told which machines to pair again (a pending-recovery record keeps
   the list until the user dismisses the notice on a resumed screen, so a crash
-  or a refresh that finishes in the background cannot lose it). A debug APK builds with `just android-apk`. It has
-  not been run on a device or an emulator, and there is no push yet.
+  or a refresh that finishes in the background cannot lose it). A debug APK builds with `just android-apk`. CI
+  starts it on an emulator, and it starts on an Android 14 tablet; pairing and
+  answering have not been checked on a device yet, and there is no push yet.
 
 - Fuzz targets (`fuzz/`, cargo-fuzz) for the parsers that read untrusted bytes:
   acd/1 frames, pairing strings, hook payloads, T3 frames, herdr screens, the
@@ -73,13 +79,6 @@ config and the `acd/1` protocol may change without a major version bump.
   Settings. Optional spoken alerts for new requests (off by default; none while
   you talk or the screen is locked). Speech stops when you press the hold key,
   lock the screen, turn voice off or quit.
-
-### Changed
-
-- Android: the app needs Android 14 or later (`minSdk` 34, the oldest Android
-  with security updates) and targets Android 16 (`targetSdk` 36), so Android
-  no longer warns that it was built for an older version. It draws below the
-  system bars on Android 15 and later.
 
 ### Security
 
@@ -137,6 +136,10 @@ From the 2026-11-04 apps and voice review and the 2026-11-05 bug hunt:
 
 ### Changed
 
+- Android: the app needs Android 14 or later (`minSdk` 34, the oldest Android
+  with security updates) and targets Android 16 (`targetSdk` 36), so Android
+  no longer warns that it was built for an older version. It draws below the
+  system bars on Android 15 and later.
 - Esc in the inbox panel now also stops speech while the app is speaking. It
   still runs what it did before, so one Esc can stop speech and undo the
   newest inbox countdown.

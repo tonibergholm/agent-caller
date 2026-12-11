@@ -1,6 +1,6 @@
 # Security
 
-agent-caller is pre-release software (0.9.0) for a personal, trusted set of
+agent-caller is pre-release software (0.10.0) for a personal, trusted set of
 machines connected by Tailscale.
 
 ## Threat model
