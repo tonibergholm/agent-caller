@@ -275,7 +275,9 @@ fn read_token(path: &Path) -> Result<String, String> {
     use std::os::unix::fs::PermissionsExt;
     let missing = || {
         format!(
-            "T3 token missing: save `t3 auth session issue --token-only` output to {} with mode 0600",
+            // Name the scopes: without them T3 mints its full default set,
+            // terminal access included, for a token acd only reads and answers with.
+            "T3 token missing: save `t3 auth session issue --token-only --scope orchestration:read --scope orchestration:operate` output to {} with mode 0600",
             path.display()
         )
     };
@@ -1773,7 +1775,8 @@ mod tests {
         assert_eq!(read_token(&path), Err("t3.token is not a valid token".into()));
         write("abc.def\n");
         assert_eq!(read_token(&path), Ok("abc.def".into()));
-        assert!(read_token(&dir.path().join("missing")).unwrap_err().contains("--token-only"));
+        let missing = read_token(&dir.path().join("missing")).unwrap_err();
+        assert!(missing.contains("--token-only --scope orchestration:read --scope orchestration:operate"), "{missing}");
     }
 
     #[derive(Clone, Default)]

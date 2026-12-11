@@ -90,7 +90,7 @@ Source status messages and what to do:
 | Message | Fix |
 |---|---|
 | `set t3.url in config.toml` | Add `[t3] url`. |
-| `T3 token missing: save t3 auth session issue --token-only output to <path> with mode 0600` | Create the token file (step 1). |
+| `T3 token missing: save t3 auth session issue --token-only --scope orchestration:read --scope orchestration:operate output to <path> with mode 0600` | Create the token file (step 1). Without the two `--scope` flags T3 issues its full default set, terminal access included. |
 | `t3.token must be mode 0600` | `chmod 600 ~/.config/acd/t3.token`. |
 | `t3.token cannot be read`, `t3.token is not a valid token` | Re-issue the token. |
 | `T3 rejected the token` | The token expired or was revoked. Issue a new one with both scopes (step 1). |
