@@ -10,8 +10,8 @@
 # the repository.
 #
 # Native toolchain, first match wins:
-#   ANDROID_NDK_HOME   a real NDK (r26 or later). UNTESTED here: the sandbox has
-#                      no NDK. Uses the NDK's clang as compiler and linker.
+#   ANDROID_NDK_HOME   a real NDK (r26 or later; CI uses the runner's). Uses
+#                      the NDK's clang as compiler and linker.
 #   ACD_SANDBOX_NDK    the directory tools/sandbox-ndk.sh wrote. Stand-in link
 #                      stubs for a sandbox without an NDK. The result links but
 #                      has never been loaded on a device or emulator.
@@ -69,7 +69,7 @@ for abi in $abis; do
   t=$(rust_target "$abi")
   cargo build --release --locked --lib --target "$t"
   mkdir -p "$stage/lib/$abi"
-  cp "target/$t/release/libagent_caller_android.so" "$stage/lib/$abi/"
+  cp "${CARGO_TARGET_DIR:-target}/$t/release/libagent_caller_android.so" "$stage/lib/$abi/"
 done
 
 # ---- Java -> dex ----
