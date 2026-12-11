@@ -21,7 +21,9 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here"
-api=23
+# minSdk (AndroidManifest.xml): the NDK API level, the dex and the signature.
+# The Java still compiles against the API 23 jar, which only narrows the API.
+api=34
 abis=${ABIS:-"arm64-v8a x86_64"}
 build=$here/build
 stage=$build/stage
