@@ -347,7 +347,9 @@ In the sandbox, 2026-11-04:
   machine paired yet." (`emulator-smoke.sh`). The `arm64-v8a` library was
   checked once by hand (2026-12-11): the same CI APK installed on an arm64
   tablet with Android 14 (API 34), launched, and drew "No machine paired yet."
-  with no crash or link error in the log. CI cannot repeat that, because
+  with no crash or link error in the log. The install needed a tap on the
+  tablet: Android 14 warns that the app was built for an older version
+  (`targetSdk` 28, see the manifest note above). CI cannot repeat that, because
   GitHub's arm64 Linux runners have no `/dev/kvm` for an emulator. Not
   verified: other API levels, the Keystore key being created and used, the 16
   KiB alignment on a 16 KiB-page device, and the sandbox's stand-in link
