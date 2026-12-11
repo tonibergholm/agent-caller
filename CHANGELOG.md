@@ -9,6 +9,9 @@ config and the `acd/1` protocol may change without a major version bump.
 
 ### Added
 
+- Android: source notes (a degraded T3, a token about to expire) show under
+  a reachable machine, as on the Mac.
+
 - A T3 token about to expire no longer fails silently: from a week before,
   the T3 source reports "the T3 token expires in N days, on <date>" while it
   still works, and "expired on <date>" once T3 rejects it. acd reads the

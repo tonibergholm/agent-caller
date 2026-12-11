@@ -34,6 +34,10 @@ pub struct MachineRow {
     /// "online", "connecting", "offline", or a problem that needs the user.
     pub status: String,
     pub problem: Option<String>,
+    /// What a source on the machine reports (a degraded T3, a token about to
+    /// expire). Only for a machine whose connection is fine: a machine with a
+    /// `problem` says that instead, and its source state is stale.
+    pub notes: Vec<String>,
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -136,6 +140,7 @@ fn machine_row(machine: &acd_client::view::MachineView, secret: Option<SecretSta
             name: machine.name.clone(),
             status: "attention".into(),
             problem: Some(SECRET_UNUSABLE.into()),
+            notes: Vec::new(),
         };
     }
     let (status, problem) = match &machine.status {
@@ -147,11 +152,13 @@ fn machine_row(machine: &acd_client::view::MachineView, secret: Option<SecretSta
         | MachineStatus::Incompatible { message }
         | MachineStatus::LocalUnavailable { message } => ("attention", Some(message.clone())),
     };
+    let notes = if problem.is_none() { machine.source_notes.clone() } else { Vec::new() };
     MachineRow {
         key: machine.key.clone(),
         name: machine.name.clone(),
         status: status.into(),
         problem,
+        notes,
     }
 }
 
@@ -529,6 +536,38 @@ mod tests {
         let s = screen(&view, &HashMap::new());
         let rows: Vec<_> = s.machines.iter().map(|m| (m.key.as_str(), m.status.as_str(), m.problem.as_deref())).collect();
         assert_eq!(rows, vec![("a", "connecting", None), ("b", "attention", Some("pin changed"))]);
+    }
+
+    /// A source note shows for a reachable machine; a machine with a problem
+    /// shows that problem only (its source state is stale).
+    #[test]
+    fn source_notes_show_for_reachable_machines_only() {
+        let note = "T3: the T3 token expires in 3 days, on 2027-01-10; issue a new one before then".to_owned();
+        let machine = |key: &str, status: MachineStatus| acd_client::view::MachineView {
+            key: key.into(),
+            name: key.into(),
+            machine_id: None,
+            status,
+            is_local: false,
+            duplicate_of: None,
+            source_notes: vec![note.clone()],
+        };
+        let view = InboxView {
+            machines: vec![
+                machine("up", MachineStatus::Online),
+                machine("down", MachineStatus::Offline { since_ms: 0.0, error: "refused".into() }),
+            ],
+            cards: vec![],
+            hidden_idle: 0,
+            show_idle: true,
+            show_subagents: true,
+            show_hook_only: true,
+            tray: acd_client::view::TraySummary { color: acd_client::view::TrayColor::Grey, needs_you: 0 },
+            actions: vec![],
+        };
+        let s = screen(&view, &HashMap::new());
+        assert_eq!(s.machines[0].notes, vec![note.clone()]);
+        assert_eq!((s.machines[1].problem.as_deref(), s.machines[1].notes.len()), (Some("refused"), 0));
     }
 
     /// A secret that exists but cannot be opened is not "not paired", and the
