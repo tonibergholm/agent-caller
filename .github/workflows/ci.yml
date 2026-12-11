@@ -112,7 +112,7 @@ jobs:
         with:
           name: android-emulator-smoke
           path: |
-            apps/android/build/emulator.png
+            apps/android/build/emulator-ui.xml
             apps/android/build/emulator-logcat.txt
           retention-days: 14
           if-no-files-found: ignore
