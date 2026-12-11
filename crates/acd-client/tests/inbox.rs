@@ -2820,10 +2820,18 @@ async fn an_input_wait_notifies_once() {
     c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":4,"agent":wait.clone()})).await;
     c.close(1001).await;
     let c2 = f.next_connection().await;
-    c2.send(serde_json::json!({"type":"snapshot","epoch":"e1","seq":4,"agents":[pending_agent(), wait]})).await;
+    c2.send(serde_json::json!({"type":"snapshot","epoch":"e1","seq":4,"agents":[pending_agent(), wait.clone()]})).await;
+    // A wait that comes back after a source outage (`unknown`) is not new.
+    let mut lost = wait.clone();
+    lost["state"] = "unknown".into();
+    lost["waiting_on"] = Value::Null;
+    c2.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":5,"agent":lost})).await;
+    let mut back = wait.clone();
+    back["state_since"] = "2026-10-08T00:09:00.000Z".into();
+    c2.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":6,"agent":back})).await;
     // A request opened afterwards is the next event: nothing came in between.
     let mut pending = pending_agent()["pending"].clone();
     pending["id"] = "r9".into();
-    c2.send(serde_json::json!({"type":"request.opened","epoch":"e1","seq":5,"request":pending})).await;
+    c2.send(serde_json::json!({"type":"request.opened","epoch":"e1","seq":7,"request":pending})).await;
     assert_eq!(next_opened_id(&mut events).await, "r9");
 }

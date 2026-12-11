@@ -466,11 +466,17 @@ async fn serve(
                     acd_protocol::ServerMessage::Pong { .. } => {},
                     other => {
                         // An agent that starts waiting on the user without a request
-                        // (T3 input wait): a new `waiting_on`, not a replay of the same one.
+                        // (T3 input wait): a new `waiting_on`, not a replay of the same
+                        // one, and not a wait coming back after a source outage
+                        // (`unknown`), which notifies no more than a snapshot does.
                         let waits = match &other {
-                            acd_protocol::ServerMessage::AgentUpdated { agent, .. } => agent.waiting_on.as_ref()
-                                .filter(|w| session.agents.get(&agent.id).and_then(|a| a.waiting_on.as_ref()) != Some(*w))
-                                .map(|_| agent.id.clone()),
+                            acd_protocol::ServerMessage::AgentUpdated { agent, .. } => {
+                                let before = session.agents.get(&agent.id);
+                                agent.waiting_on.as_ref()
+                                    .filter(|w| before.and_then(|a| a.waiting_on.as_ref()) != Some(*w))
+                                    .filter(|_| before.is_none_or(|a| a.state != acd_protocol::AgentState::Unknown))
+                                    .map(|_| agent.id.clone())
+                            }
                             _ => None,
                         };
                         let applied = session.apply(&other);
