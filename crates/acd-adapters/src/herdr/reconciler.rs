@@ -459,6 +459,7 @@ impl Reconciler {
                 can_send: a.can_send,
                 role: acd_protocol::AgentRole::Main,
                 parent_title: None,
+                waiting_on: None,
             }));
         }
     }
@@ -722,6 +723,7 @@ impl Reconciler {
                         raw_screen: Some(raw_screen),
                         ready: false,
                         reusable_key: true,
+                        evidence: Vec::new(),
                     }));
                     match self.core.request_id_for(&agent_id, &key) {
                         Some(request_id) => {

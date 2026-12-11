@@ -1912,3 +1912,43 @@ async fn completed_with_background_tasks_is_working() {
     })
     .await;
 }
+
+/// T3's background input wait (`needsUserAction` on a pending background
+/// task) needs you without a request; ordinary background work stays
+/// working. The shape is T3's shell entry (`taskId`, `kind`, `awaited`).
+#[tokio::test]
+async fn a_background_task_waiting_on_the_user_needs_you_without_a_request() {
+    let fake = FakeT3::start().await;
+    let wait = json!([{"taskId": "bg-1", "kind": "command", "description": "gcloud auth login",
+        "awaited": true, "needsUserAction": true, "needsUserActionAt": "2026-12-11T09:00:00.000Z"}]);
+    let mut a = root("a", "running");
+    a["pendingBackgroundTasks"] = wait.clone();
+    fake.put_thread(a);
+    let mut b = root("b", "completed");
+    b["pendingBackgroundTasks"] = json!([{"taskId": "bg-2", "kind": "command", "awaited": true}]);
+    fake.put_thread(b);
+    // A settled thread is hidden, unless it waits on the user.
+    let mut c = root("c", "completed");
+    c["settledOverride"] = json!("settled");
+    c["pendingBackgroundTasks"] = wait;
+    fake.put_thread(c);
+    let r = rig(fake).await;
+    until("a", || agent(&r, "a")).await;
+    until("b", || agent(&r, "b")).await;
+    until("c", || agent(&r, "c")).await;
+    let a = agent(&r, "a").unwrap();
+    assert_eq!((a.state, a.pending.is_none()), (AgentState::NeedsYou, true));
+    assert_eq!(a.waiting_on.as_deref(), Some("gcloud auth login"));
+    let b = agent(&r, "b").unwrap();
+    assert_eq!((b.state, b.waiting_on), (AgentState::Working, None));
+    assert_eq!(agent(&r, "c").unwrap().state, AgentState::NeedsYou);
+    // The user acts in T3: the flag clears and the thread is working again.
+    let mut a = root("a", "running");
+    a["pendingBackgroundTasks"] = json!([{"taskId": "bg-1", "kind": "command", "awaited": true}]);
+    r.fake.put_thread(a);
+    until("a working", || {
+        let a = agent(&r, "a")?;
+        (a.state == AgentState::Working && a.waiting_on.is_none()).then_some(())
+    })
+    .await;
+}

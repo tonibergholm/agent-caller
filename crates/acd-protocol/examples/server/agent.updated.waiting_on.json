@@ -1,0 +1,1 @@
+{"type":"agent.updated","epoch":"e1","seq":49,"agent":{"id":"t3:th_2","machine_id":"m1","source":"t3","kind":"codex","title":"Deploy preview","cwd":"/home/me/app","project":"app","state":"needs_you","state_since":"2026-10-07T12:00:03.000Z","failed":false,"last_message":null,"pending":null,"can_send":true,"role":"main","parent_title":null,"waiting_on":"gcloud auth login"}}

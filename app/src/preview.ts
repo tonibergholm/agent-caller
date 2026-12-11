@@ -177,6 +177,60 @@ if (scene === "many") {
   }));
   v = { ...v, machines: [...machines, ...extra] };
 }
+if (scene === "attention") {
+  // What a card says about evidence and delivery: a dev-box request with
+  // command evidence, a local one from a daemon without it, a T3 input wait
+  // next to ordinary background work, and the three ends of an answer.
+  const withEvidence = mk("e1", "dev", { answerable: true, selectable_options: ["allow", "deny"] }, {
+    title: "Ship the billing fix",
+    cwd: "/home/dev/billing",
+    project: "billing",
+    pending: {
+      ...card().agent.pending!,
+      id: "r10",
+      title: "Bash",
+      detail: "$ ./scripts/migrate.sh --env staging\n\"timeout\": 600000",
+      options: card().agent.pending!.options.filter((o) => o.id === "allow" || o.id === "deny"),
+      opened_at: ago(8),
+      evidence: [{ type: "command", command: "./scripts/migrate.sh --env staging", cwd: "/home/dev/billing/services/api" }],
+    },
+  });
+  const inputWait = mk("e2", "dev", { can_reply: true }, {
+    title: "Deploy the preview",
+    source: "t3",
+    kind: "codex",
+    pending: null,
+    state_since: ago(70),
+    waiting_on: "gcloud auth login --update-adc",
+  });
+  const background = mk("e3", "local", { group: "working", can_reply: true }, {
+    title: "Run the soak test",
+    source: "t3",
+    state: "working",
+    pending: null,
+    last_message: "Waiting for 2 background tasks",
+    state_since: ago(400),
+  });
+  const answering = mk("e4", "local", { busy: true }, {
+    title: "Tidy the changelog",
+    pending: { ...card().agent.pending!, id: "r11", title: "Edit", detail: '"file_path": "CHANGELOG.md"', status: "answering", opened_at: ago(30) },
+  });
+  const ended = (key: string, machine: string, title: string, tone: "info" | "warning", text: string) =>
+    mk(key, machine, { group: "working", notice: { tone, text } }, { title, state: "working", pending: null, state_since: ago(5) });
+  v = {
+    ...v,
+    cards: [
+      withEvidence,
+      cards[0],
+      inputWait,
+      answering,
+      background,
+      ended("e5", "local", "Fix the failing build", "info", "Answer confirmed"),
+      ended("e6", "dev", "Refactor the auth module", "info", "Answered from another inbox"),
+      ended("e7", "gpu", "Train the ranker", "warning", "Not confirmed. Check the terminal."),
+    ],
+  };
+}
 if (scene === "empty") v = view({ machines });
 if (scene === "offline") {
   const off = machines.map((m) => (m.key === "gpu" ? { ...m, status: { kind: "offline" as const, since_ms: now - 300_000, error: "connection refused" } } : m));

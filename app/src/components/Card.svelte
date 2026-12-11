@@ -53,6 +53,9 @@
         ? `Answer in ${card.agent.title}`
         : "Answer in terminal",
   );
+  // Needs you with nothing to answer here (T3 background work waiting on the
+  // user): the source says why, and the user acts there.
+  const waitingOn = $derived(pending ? null : (card.agent.waiting_on ?? null));
   // The producer is already in the source label, so the heading says what is asked.
   const heading = $derived(external && pending ? pending.title : card.agent.title);
   const place = $derived(card.agent.project ?? card.agent.cwd?.split("/").filter(Boolean).at(-1) ?? null);
@@ -88,6 +91,14 @@
 
   const marker = (line: string): { mk: string; rest: string } | null =>
     line.startsWith("$ ") || line.startsWith("> ") ? { mk: line.slice(0, 2), rest: line.slice(2) } : null;
+  // The directory the command runs in, shown only when the evidence names
+  // exactly the command the detail shows: evidence never stands in for it.
+  const cwd = $derived.by(() => {
+    const ev = pending?.evidence?.find((e) => e.type === "command");
+    if (!ev || ev.type !== "command") return null;
+    const shown = codeLines.flatMap((l) => (marker(l) ? [l.slice(2)] : [])).join("\n");
+    return shown === ev.command ? ev.cwd : null;
+  });
   // The first allow option the app can send is the primary button.
   const primaryId = $derived(
     pending?.options.find((o) => o.effect === "allow" && card.selectable_options.includes(o.id))?.id ?? null,
@@ -147,6 +158,7 @@
       {#if reasonLine}<div class="reason">{reasonLine}</div>{/if}
       {#if codeLines.some((l) => l !== "")}
         <div class="detail">
+          {#if cwd !== null}<div class="cwd"><span class="cwd-label">cwd</span><span class="cwd-path">{cwd}</span></div>{/if}
           {#each codeLines as line, i (i)}
             {@const m = marker(line)}
             <div class="line" class:kv={m === null && line.startsWith('"')}>
@@ -187,9 +199,15 @@
       {#if card.free_text_answerable}
         <AnswerBox bind:value={answer} onsubmit={onanswer} disabled={card.busy || card.action !== null} />
       {/if}
-    {:else if card.live && !card.busy && pending.status !== "answering"}
+    {:else if card.live && pending.status === "answering"}
+      <!-- Claimed and on its way: only the source's resolution says it landed. -->
+      <div class="readonly" role="status">Sent. Waiting for the agent to confirm.</div>
+    {:else if card.live && !card.busy}
       <div class="readonly">{readonlyLabel}</div>
     {/if}
+  {:else if waitingOn !== null}
+    <div class="waiting"><span class="waiting-label">Waiting on you</span> {waitingOn}</div>
+    {#if card.live}<div class="readonly">{card.agent.source === "t3" ? "Continue in T3" : readonlyLabel}</div>{/if}
   {:else if card.live && !card.busy && !external}
     <!-- A needs-you card whose request is gone: the terminal is still where to answer.
          An external card kept for its resolution notice has nowhere to answer. -->
@@ -392,6 +410,35 @@
   }
   .detail .kv {
     color: var(--text-muted);
+  }
+  /* The command's directory heads the block it belongs to. */
+  .cwd {
+    display: flex;
+    gap: 8px;
+    margin: -2px 0 4px;
+    padding-bottom: 4px;
+    font-size: 11px;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--hairline);
+  }
+  .cwd-label {
+    flex: none;
+    color: var(--text-dim);
+  }
+  .cwd-path {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .waiting {
+    font-size: 13px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .waiting-label {
+    margin-right: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--amber-text);
   }
   .mk {
     color: var(--cyan-bright);

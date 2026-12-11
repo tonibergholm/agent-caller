@@ -1278,7 +1278,13 @@ Codex pane binds only when its screen shows the same dialog. Missing or
 unreadable fields count as visible, so older T3 versions keep working.
 
 A shell `status` of `completed` with a non-empty `pendingBackgroundTasks`
-maps to `working`: T3 still shows that thread as busy.
+maps to `working`: T3 still shows that thread as busy. A pending background
+task with `needsUserAction: true` takes precedence: the thread maps to
+`needs_you` with no request and `Agent.waiting_on` set to the task's
+description (PROTOCOL.md §6.2), and it counts as needing the user for
+visibility. Read from T3 Code's shell schema (`pendingBackgroundTasks[]`:
+`taskId`, `kind`, `description`, `command`, `awaited`, `needsUserAction`,
+`needsUserActionAt`), 2026-12-11; not yet seen on a live thread.
 
 **Contract.**
 

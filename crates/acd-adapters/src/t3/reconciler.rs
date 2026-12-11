@@ -1692,6 +1692,7 @@ fn unknown_obs(thread_id: &str, last: Option<&AgentObs>) -> AgentObs {
         can_send: true,
         role: acd_protocol::AgentRole::Main,
         parent_title: None,
+        waiting_on: None,
     });
     obs.state = AgentState::Unknown;
     obs.failed = false;

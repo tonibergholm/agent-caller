@@ -1,7 +1,7 @@
 use crate::{
     Timing,
     actions::{Action, ActionKind, ActionOwner, Actions, Semantics, TextSemantics, check_reason, notice_for},
-    commands::Command,
+    commands::{Command, Outcome},
     conn::{self, MachineHandle, MachineState, now_ms},
     endpoint::{self, Endpoint},
     settings::{EndpointConfig, MachineEntry, MachineSecret, SecretError, SecretErrorKind, SecretStatus, SecretStore, Settings},
@@ -289,6 +289,11 @@ struct Inner {
     machines: Vec<Machine>,
     actions: Actions,
     busy: HashSet<String>,
+    /// What this inbox sent per `(machine key, request id)`: the option, or
+    /// `None` for a typed answer. Recorded before the command goes out (a
+    /// resolution can arrive before its result), dropped when nothing was
+    /// delivered or the request resolves.
+    sent: HashMap<(String, String), Option<String>>,
     notices: HashMap<String, (Notice, Instant)>,
     #[allow(dead_code)] // Reserved for the notification state added by Task 11.
     notified: NotifyGate,
@@ -380,6 +385,7 @@ impl Inbox {
                 settings,
                 actions: Actions::default(),
                 busy: HashSet::new(),
+                sent: HashMap::new(),
                 notices: HashMap::new(),
                 notified: NotifyGate::default(),
             }),
@@ -1053,12 +1059,21 @@ impl Inbox {
                     incarnation,
                 },
             };
+            let sent = match &cmd {
+                Command::Answer { request_id, option_id, .. } => {
+                    Some(((action.machine_key.clone(), request_id.clone()), Some(option_id.clone())))
+                }
+                Command::AnswerText { request_id, .. } => {
+                    Some(((action.machine_key.clone(), request_id.clone()), None))
+                }
+                _ => None,
+            };
             {
-                self.inner
-                    .lock()
-                    .unwrap()
-                    .busy
-                    .insert(action.card_key.clone());
+                let mut inner = self.inner.lock().unwrap();
+                inner.busy.insert(action.card_key.clone());
+                if let Some((k, v)) = &sent {
+                    inner.sent.insert(k.clone(), v.clone());
+                }
             }
             let ib = self.clone();
             tokio::spawn(async move {
@@ -1080,6 +1095,12 @@ impl Inbox {
                 }
                 let mut inner = ib.inner.lock().unwrap();
                 inner.busy.remove(&action.card_key);
+                // Only a delivered (or possibly delivered) answer can be confirmed.
+                if !matches!(out, Some(Outcome::Delivered | Outcome::Uncertain))
+                    && let Some((k, _)) = &sent
+                {
+                    inner.sent.remove(k);
+                }
                 if let Some(out) = out
                     && let Some(n) = view::notice_for_outcome(&out)
                 {
@@ -1157,22 +1178,33 @@ impl Inbox {
                 }
             }
             conn::MachineEvent::Resolved {
+                request_id,
                 agent_id,
                 by,
+                option_id,
                 reason,
                 message,
-                ..
             } => {
-                if let Some(n) = view::resolution_notice(by, reason, message.as_deref()) {
-                    let incarnation = m
-                        .handle
-                        .as_ref()
-                        .and_then(|h| h.state().borrow().session.agents.get(&agent_id).and_then(|a| a.incarnation.clone()));
+                let incarnation = m
+                    .handle
+                    .as_ref()
+                    .and_then(|h| h.state().borrow().session.agents.get(&agent_id).and_then(|a| a.incarnation.clone()));
+                let sent = inner.sent.remove(&(key.to_owned(), request_id));
+                let n = if by == acd_protocol::ResolvedBy::Inbox {
+                    Some(view::inbox_answer_notice(sent.as_ref(), option_id.as_deref()))
+                } else {
+                    view::resolution_notice(by, reason, message.as_deref())
+                };
+                if let Some(n) = n {
                     inner.notices.insert(
                         view::card_key(key, &agent_id, incarnation.as_deref()),
                         (n, Instant::now() + self.opts.timing.notice_ttl),
                     );
                 }
+            }
+            // Request ids start over in a new epoch.
+            conn::MachineEvent::Welcomed { change: crate::session::EpochChange::New, .. } => {
+                inner.sent.retain(|(m, _), _| m != key);
             }
             conn::MachineEvent::Welcomed { .. } | conn::MachineEvent::Ready { .. } => {}
         }

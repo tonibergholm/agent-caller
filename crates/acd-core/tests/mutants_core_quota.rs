@@ -81,7 +81,7 @@ fn control_characters_in_a_cwd_count_as_escapes() {
 #[test]
 fn a_request_of_exactly_40_kib_is_kept() {
     let size = |o: &RequestObs| {
-        serde_json::to_vec(&(&o.title, &o.detail, &o.options, &o.questions, &o.raw_screen)).unwrap().len()
+        serde_json::to_vec(&(&o.title, &o.detail, &o.options, &o.questions, &o.raw_screen, &o.evidence)).unwrap().len()
     };
     let mut o = permission_obs("a1", "k1");
     o.detail = String::new();
@@ -97,4 +97,38 @@ fn a_request_of_exactly_40_kib_is_kept() {
         assert_eq!(req.answer_path == AnswerPath::Hook, whole, "+{extra}");
         assert_eq!(req.options.len(), if whole { 2 } else { 0 }, "+{extra}");
     }
+}
+
+/// Evidence repeats what the detail shows, so a request that only overflows
+/// because of it loses the evidence and stays answerable.
+#[test]
+fn evidence_is_dropped_before_a_request_turns_read_only() {
+    let mut o = permission_obs("a1", "k1");
+    o.detail = "x".repeat(30 * 1024);
+    o.evidence = vec![acd_protocol::RequestEvidence::Command { command: "y".repeat(20 * 1024), cwd: "/srv".into() }];
+    let mut r = Registry::new("m".into());
+    r.apply(Observation::AgentUpsert(agent_obs("a1")));
+    r.apply(Observation::RequestSeen(o));
+    let req = r.request(&r.agent("a1").unwrap().pending.as_ref().unwrap().id).unwrap();
+    assert_eq!((req.answer_path, req.evidence.len(), req.options.len()), (AnswerPath::Hook, 0, 2));
+}
+
+/// The directory is part of what the user approves: a changed cwd raises the
+/// revision, so an answer given against the old one gets `request_changed`.
+#[test]
+fn changed_evidence_raises_the_revision() {
+    let ev = |cwd: &str| vec![RequestEvidence::Command { command: "npm test".into(), cwd: cwd.into() }];
+    let mut o = permission_obs("a1", "k1");
+    o.evidence = ev("/a");
+    let mut r = Registry::new("m".into());
+    r.apply(Observation::AgentUpsert(agent_obs("a1")));
+    r.apply(Observation::RequestSeen(o.clone()));
+    let rev = |r: &Registry| r.agent("a1").unwrap().pending.as_ref().unwrap().revision;
+    assert_eq!(rev(&r), 1);
+    r.apply(Observation::RequestSeen(o.clone()));
+    assert_eq!(rev(&r), 1, "a replay changes nothing");
+    o.evidence = ev("/b");
+    r.apply(Observation::RequestSeen(o));
+    assert_eq!(rev(&r), 2);
+    assert_eq!(r.agent("a1").unwrap().pending.as_ref().unwrap().evidence, ev("/b"));
 }

@@ -2,7 +2,7 @@
 use std::collections::HashMap;
 
 use acd_core::{CorrelationKey, RequestObs};
-use acd_protocol::{AnswerPath, Effect, Question, RequestKind, RequestOption};
+use acd_protocol::{AnswerPath, Effect, Question, RequestEvidence, RequestKind, RequestOption};
 use serde_json::Value;
 
 use super::wire::{
@@ -110,6 +110,25 @@ fn detail_checked(tool: Option<&str>, input: &Value, limit: usize) -> (String, b
     }
 }
 
+/// The command a Bash permission runs and the directory the hook reported
+/// it runs in, escaped exactly as `detail` shows the command. None when the
+/// detail is cut or the directory cannot be shown whole: evidence matches
+/// what is approved, or it does not appear.
+fn command_evidence(p: &Payload, cut: bool) -> Vec<RequestEvidence> {
+    if cut || p.tool_name.as_deref() != Some("Bash") {
+        return vec![];
+    }
+    match (command_of(&p.tool_input), p.cwd.as_deref()) {
+        (Some(command), Some(cwd)) if !cwd.is_empty() && rule_displayable(cwd) => {
+            vec![RequestEvidence::Command {
+                command: escape_text(command, true),
+                cwd: cwd.to_owned(),
+            }]
+        }
+        _ => vec![],
+    }
+}
+
 /// The request's arguments as shown to the user (spec §6.2 step 1).
 pub fn detail_of(tool: Option<&str>, input: &Value) -> String {
     detail_checked(tool, input, DETAIL_CHARS).0
@@ -184,6 +203,7 @@ pub fn claude_permission(
         raw_screen: None,
         ready: !cut,
         reusable_key: true,
+        evidence: command_evidence(p, cut),
     }
 }
 
@@ -329,6 +349,7 @@ pub fn claude_question(
             raw_screen: None,
             ready: false,
             reusable_key: true,
+            evidence: Vec::new(),
         });
     };
     let questions: Vec<Question> = specs
@@ -388,6 +409,7 @@ pub fn claude_question(
         raw_screen: None,
         ready: false,
         reusable_key: true,
+        evidence: Vec::new(),
     })
 }
 
@@ -460,6 +482,7 @@ pub fn codex_permission(
         raw_screen: None,
         ready: false,
         reusable_key: true,
+        evidence: command_evidence(p, cut),
     }
 }
 
@@ -519,6 +542,58 @@ mod tests {
                 ("deny", Effect::Deny)
             ]
         );
+    }
+    /// The command lines of a detail, markers removed, as the card compares them.
+    fn command_lines(detail: &str) -> String {
+        detail
+            .lines()
+            .filter(|l| l.starts_with("$ ") || l.starts_with("> "))
+            .map(|l| &l[2..])
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+    #[test]
+    fn bash_permissions_carry_the_command_and_the_hook_cwd_as_evidence() {
+        for (o, cwd) in [
+            (
+                claude_permission("a", k(), None, &payload("claude/payload-PermissionRequest-Bash.json")),
+                "/private/tmp/acp0/claude1",
+            ),
+            (
+                codex_permission("a", k(), None, &payload("codex/payload-PermissionRequest-Bash.json"), false),
+                payload("codex/payload-PermissionRequest-Bash.json").cwd.unwrap().leak() as &str,
+            ),
+        ] {
+            let [RequestEvidence::Command { command, cwd: got }] = o.evidence.as_slice() else {
+                panic!("{:?}", o.evidence)
+            };
+            assert_eq!(got, cwd);
+            assert_eq!(command, &command_lines(&o.detail), "evidence repeats the detail");
+        }
+    }
+    #[test]
+    fn evidence_is_escaped_like_the_detail_and_absent_when_it_could_mislead() {
+        let mut p = payload("claude/payload-PermissionRequest-Bash.json");
+        p.tool_input["command"] = "echo a\nrm \u{202e}x".into();
+        let o = claude_permission("a", k(), None, &p);
+        let [RequestEvidence::Command { command, .. }] = o.evidence.as_slice() else { panic!() };
+        assert_eq!(command, "echo a\nrm \\u{202e}x");
+        assert_eq!(command, &command_lines(&o.detail));
+        // A cut detail is read-only, and a directory that cannot be shown
+        // whole, or none at all, gives no evidence; the request is unchanged.
+        let mut cut = payload("claude/payload-PermissionRequest-Bash.json");
+        cut.tool_input["command"] = "x".repeat(5000).into();
+        assert_eq!(claude_permission("a", k(), None, &cut).evidence, vec![]);
+        for cwd in [Some("/tmp/\u{202e}x"), Some("/tmp/a\nb"), Some(""), None] {
+            let mut p = payload("claude/payload-PermissionRequest-Bash.json");
+            p.cwd = cwd.map(str::to_owned);
+            let o = claude_permission("a", k(), None, &p);
+            assert_eq!(o.evidence, vec![], "{cwd:?}");
+            assert_eq!(o.answer_path, AnswerPath::Hook);
+        }
+        let mut edit = payload("claude/payload-PermissionRequest-Bash.json");
+        edit.tool_name = Some("Edit".into());
+        assert_eq!(claude_permission("a", k(), None, &edit).evidence, vec![]);
     }
     #[test]
     fn allow_always_shows_the_exact_rule_it_will_write() {
@@ -908,6 +983,7 @@ mod tests {
             can_send: true,
             role: acd_protocol::AgentRole::Main,
             parent_title: None,
+            waiting_on: None,
         }));
         registry.apply(acd_core::Observation::RequestSeen(obs));
         let agent = registry.agents().remove(0);

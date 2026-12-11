@@ -243,6 +243,24 @@ pub struct Question {
     pub options: Vec<RequestOption>,
 }
 
+/// Material the source supplied next to a request, so the user can judge it
+/// without leaving the inbox. Additive: absent means none. A client shows
+/// only the types it knows; an unknown `type` decodes as `unknown` and is
+/// ignored. Evidence never widens what an answer approves: the request's
+/// `detail` and options stay the authority.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Serialize, Deserialize, JsonSchema, Clone, Debug, PartialEq, Eq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum RequestEvidence {
+    /// The exact command a permission would run, escaped as the detail
+    /// shows it (`command` equals the command lines of `detail`), and the
+    /// directory the source reported it runs in. Sent only when the
+    /// directory can be shown as is, with no control or invisible character.
+    Command { command: String, cwd: String },
+    #[serde(other)]
+    Unknown,
+}
+
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Serialize, Deserialize, JsonSchema, Clone, Debug, PartialEq, Eq)]
 pub struct Request {
@@ -263,6 +281,9 @@ pub struct Request {
     #[schemars(with = "String", extend("format" = "date-time"))]
     #[cfg_attr(feature = "ts", ts(type = "string"))]
     pub opened_at: Timestamp,
+    /// Additive: absent means none (older daemons and sources without it).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub evidence: Vec<RequestEvidence>,
 }
 
 impl Request {
@@ -314,4 +335,10 @@ pub struct Agent {
     /// echoes it in `agent.send`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub incarnation: Option<String>,
+    /// Why the agent needs the user when there is no request to answer
+    /// (T3: a background task waiting on the user), in the source's own
+    /// words. Set only with `state: needs_you` and `pending: null`. Absent
+    /// otherwise and from older daemons.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waiting_on: Option<String>,
 }

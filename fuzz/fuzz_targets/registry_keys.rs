@@ -44,6 +44,7 @@ fn agent(id: &str) -> AgentObs {
         can_send: true,
         role: AgentRole::Main,
         parent_title: None,
+        waiting_on: None,
     }
 }
 
@@ -62,6 +63,7 @@ fn req(agent: &str, key: &str, reusable: bool) -> RequestObs {
         raw_screen: None,
         ready: false,
         reusable_key: reusable,
+        evidence: Vec::new(),
     }
 }
 

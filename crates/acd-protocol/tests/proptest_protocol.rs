@@ -117,11 +117,12 @@ fn request() -> impl Strategy<Value = Request> {
         any::<bool>(),
         opt(text()),
         timestamp(),
+        prop::collection::vec(evidence(), 0..3),
     );
     (head, body).prop_map(
         |(
             (id, revision, agent_id, kind, status, answer_path),
-            (title, detail, options, questions, free_text, raw_screen, opened_at),
+            (title, detail, options, questions, free_text, raw_screen, opened_at, evidence),
         )| Request {
             id,
             revision,
@@ -136,8 +137,16 @@ fn request() -> impl Strategy<Value = Request> {
             free_text,
             raw_screen,
             opened_at,
+            evidence,
         },
     )
+}
+
+fn evidence() -> impl Strategy<Value = RequestEvidence> {
+    prop_oneof![
+        (text(), text()).prop_map(|(command, cwd)| RequestEvidence::Command { command, cwd }),
+        Just(RequestEvidence::Unknown),
+    ]
 }
 
 fn agent() -> impl Strategy<Value = Agent> {
@@ -165,11 +174,12 @@ fn agent() -> impl Strategy<Value = Agent> {
         any::<bool>(),
         enum_of![AgentRole::Main, AgentRole::Subagent],
         opt(text()),
+        opt(text()),
     );
     (head, tail).prop_map(
         |(
             (id, machine_id, source, kind, title, cwd, project, state),
-            (state_since, failed, last_message, pending, can_send, role, parent_title),
+            (state_since, failed, last_message, pending, can_send, role, parent_title, waiting_on),
         )| Agent {
             id,
             machine_id,
@@ -187,6 +197,7 @@ fn agent() -> impl Strategy<Value = Agent> {
             role,
             parent_title,
             incarnation: None,
+            waiting_on,
         },
     )
 }

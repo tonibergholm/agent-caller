@@ -2835,6 +2835,7 @@ fn hooks_only_obs(id: &str, session: &Session) -> AgentObs {
         can_send: false,
         role: acd_protocol::AgentRole::Main,
         parent_title: None,
+        waiting_on: None,
     }
 }
 
@@ -2948,6 +2949,7 @@ mod tests {
             can_send: true,
             role: acd_protocol::AgentRole::Main,
             parent_title: None,
+            waiting_on: None,
         }
     }
 

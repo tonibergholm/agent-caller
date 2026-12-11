@@ -403,6 +403,7 @@ Agent {
   role: "main" | "subagent"          // optional on the wire; absent or unknown means "main"
   parent_title: string | null        // optional; a subagent's parent thread title when known
   incarnation?: string               // optional, opaque; changes when the agent behind `id` changes (herdr: a new agent in the same pane)
+  waiting_on?: string                // optional; why a needs_you agent with no request needs the user, in the source's words (§6.2)
 }
 
 Request {
@@ -419,7 +420,10 @@ Request {
   free_text: bool                    // whether a typed answer is accepted (questions only; v1: T3 and external)
   raw_screen: string | null          // blocked_unparsed only; at most 40 lines
   opened_at: timestamp
+  evidence?: RequestEvidence[]       // optional; absent means none (§6.2)
 }
+RequestEvidence = { type: "command", command: string, cwd: string }
+                                     // an unknown type decodes as `unknown` and is ignored
 RequestOption { id: string, label: string, description: string | null,
                 effect: "allow" | "allow_always" | "deny" | "choose",
                 confirm?: bool }   // absent means false; clients ask for a second tap before sending it
@@ -539,6 +543,13 @@ enough. The evidence per answer path:
   [`herdr/keys.rs`](../acd-adapters/src/herdr/keys.rs).
 - **`t3`.** The T3 command is acknowledged and the thread's request
   disappears from its projection.
+- **What a client shows.** `request.resolved {by: "inbox"}` says the source
+  confirmed an inbox answer, not which client sent it. A client reads it as
+  "confirmed" only when it sent that request's answer and `option_id`
+  matches (both absent for a typed answer); otherwise it reads "answered
+  from another inbox". While the request is `answering`, a client shows the
+  answer as sent and waiting for confirmation, never as confirmed. `by:
+  "uncertain"` reads "not confirmed".
 - **`external`.** The producer acknowledges the answer it fetched (§8).
   `applied` resolves `by: "inbox"`; `rejected` resolves `by: "agent"` with
   reason `rejected`; `failed`, an unacknowledged answer past its deadline
@@ -576,6 +587,47 @@ enough. The evidence per answer path:
     nor a pending core request remains;
   - for a hooks-only agent, 10 minutes after `SessionEnd`, or after 24 hours
     with no event.
+
+### 6.2 Evidence and waiting without a request
+
+Both fields are additive: no capability announces them, a daemon that
+predates them never sends them, and a client that predates them ignores
+them. Neither changes what an answer does.
+
+**`Request.evidence`** is material the source supplied next to the
+request so the user can judge it in the inbox. A client shows only the
+types it knows and ignores the rest. The detail and options stay the
+authority for what an answer approves; a client must not show evidence in
+place of the detail, and drops evidence that disagrees with it.
+
+- `command`: the exact command a permission runs and the directory it runs
+  in. `command` is escaped as the detail shows it (escapes for control and
+  invisible characters) and equals the detail's command lines with their
+  `$ ` / `> ` markers removed. `cwd` is the directory the source reported
+  for this request (the hook payload's `cwd`), sent only when it can be
+  shown as is.
+  Sources today: Claude and Codex `PermissionRequest` hooks for `Bash`,
+  when the command is shown whole. Not sent for a cut (read-only) command,
+  for herdr screen requests, or for T3 and external requests.
+- Evidence counts toward the request's 40 KiB budget and its `revision`.
+  When a request would not fit, its evidence is dropped first.
+- **Fallback.** Without evidence a client shows the detail alone, as
+  before; the command is in it either way.
+
+**`Agent.waiting_on`** says why an agent needs the user when there is no
+request to answer, in the source's words. It is set only with
+`state: "needs_you"` and `pending: null`.
+
+- T3 marks a pending background task with `needsUserAction: true` when the
+  agent waits on something only the user can do (a sign-in). acd maps such
+  a thread to `needs_you` with no request and `waiting_on` set to the
+  task's `description` (else its `command`), at most 500 characters. Such a
+  thread counts as needing the user for visibility, like a pending
+  request. Background work without the flag keeps the thread `working`.
+- There is nothing to answer: clients offer no answer action and point the
+  user to the source ("Continue in T3"). acd has no link to the thread.
+- **Fallback.** An older client shows the agent as needing you with no
+  request ("Answer in T3").
 
 ## 7. Machine-readable definitions
 
