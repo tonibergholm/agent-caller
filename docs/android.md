@@ -386,8 +386,10 @@ In the sandbox, 2026-11-04:
 - `model.rs` re-checks `card.live` although the client's `answerable` already
   includes it. Removing that check is not caught by a test; it is kept as an
   intentional redundant guard.
-- Edge to edge: on the API 36 emulator the first screen sits below the status
-  bar. The navigation bar and keyboard padding were not checked.
+- Edge to edge: on the API 36 emulator the content starts below the status bar
+  and the action bar (y 80 of 640; at y 0, under both, without
+  `fitsSystemWindows`). The navigation bar and keyboard padding were not
+  checked.
 - Screen sizes, dark mode, rotation (the activity handles `configChanges`
   itself and redraws from the model).
 - `Remove`, `Mark seen` and `Undo` buttons were never tapped; the answer path is
