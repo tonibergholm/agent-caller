@@ -25,13 +25,16 @@ ready=
 for _ in $(seq 1 30); do
   sleep 2
   # To a device file, then back: `exec-out` has no terminal for /dev/tty.
+  # Remove the last dump first, so a failed dump cannot pass on an old one.
+  adb shell rm -f /data/local/tmp/ui.xml
   adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1 || true
   adb exec-out cat /data/local/tmp/ui.xml > "$ui" 2>/dev/null || true
   if grep -q "Cannot start" "$ui"; then break; fi
   if grep -q "No machine paired yet" "$ui"; then ready=1; break; fi
 done
 adb logcat -d > build/emulator-logcat.txt
-if grep -E "FATAL EXCEPTION|UnsatisfiedLinkError|Process: $pkg" build/emulator-logcat.txt; then
+# A crash logs "Process: <package>" after FATAL EXCEPTION; other apps' crashes do not count.
+if grep -E "UnsatisfiedLinkError|Process: $pkg," build/emulator-logcat.txt; then
   echo "the inbox crashed on start (build/emulator-logcat.txt)" >&2
   exit 1
 fi

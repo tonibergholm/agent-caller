@@ -97,7 +97,10 @@ loads and initializes and the first screen shows "No machine paired yet."; a
 start error, a crash or a dead process fails it. The window hierarchy (the app
 is `FLAG_SECURE`, so screenshots are blank) and the log are a job artifact. To run
 the smoke test yourself, boot an emulator or connect a device and run
-`apps/android/emulator-smoke.sh` after the build.
+`apps/android/emulator-smoke.sh` after the build. It expects a fresh install:
+`adb install -r` keeps app data, so on a device where the inbox is already
+paired, run `adb uninstall dev.agentcaller.inbox` first (this deletes the
+pairing).
 
 `build-apk.sh` does: `cargo build --release --locked` for `aarch64-linux-android`
 (`arm64-v8a`) and `x86_64-linux-android` (`x86_64`); `javac -source 8 -target 8
