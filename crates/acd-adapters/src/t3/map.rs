@@ -58,13 +58,28 @@ pub fn state(status: Option<&str>, needs_you: bool) -> (AgentState, bool) {
     }
 }
 
-/// `state` for a shell entry: a `completed` thread with pending background
-/// tasks is still working in T3.
+/// `state` for a shell entry: background work that waits on the user needs
+/// you (T3's order: a runtime request first, then that work); a `completed`
+/// thread with other pending background tasks is still working in T3.
 pub fn shell_state(t: &ShellThread, needs_you: bool) -> (AgentState, bool) {
+    if !needs_you && t.user_action_task().is_some() {
+        return (AgentState::NeedsYou, false);
+    }
     if !needs_you && t.status.as_deref() == Some("completed") && t.has_background_tasks() {
         return (AgentState::Working, false);
     }
     state(t.status.as_deref(), needs_you)
+}
+
+/// What a background task that waits on the user is, in T3's words: its
+/// description, else its command.
+fn waiting_on(task: &Value) -> String {
+    ["description", "command"]
+        .iter()
+        .filter_map(|k| task.get(*k).and_then(Value::as_str))
+        .map(|t| clean_display(t, LAST_MESSAGE_CHARS))
+        .find(|t| !t.is_empty())
+        .unwrap_or_else(|| "A background task is waiting for you".into())
 }
 
 fn message_text(v: &Value) -> Option<&str> {
@@ -77,6 +92,7 @@ pub fn agent_obs(t: &ShellThread, project: Option<&Project>, hidden: &HashSet<St
         .as_ref()
         .is_some_and(|p| !hidden.contains(&p.id));
     let (state, failed) = shell_state(t, needs_you);
+    let waiting_on = if needs_you { None } else { t.user_action_task().map(waiting_on) };
     let cwd = t
         .worktree_path
         .clone()
@@ -98,7 +114,8 @@ pub fn agent_obs(t: &ShellThread, project: Option<&Project>, hidden: &HashSet<St
             .and_then(message_text)
             .map(|m| clean_display(m, LAST_MESSAGE_CHARS))
             .filter(|m| !m.is_empty()),
-        can_send: true,
+        // acd refuses a follow-up while the agent needs the user.
+        can_send: waiting_on.is_none(),
         // The reconciler fills in the parent's title; the shell alone lacks it.
         role: if t.is_subagent() {
             AgentRole::Subagent
@@ -106,6 +123,7 @@ pub fn agent_obs(t: &ShellThread, project: Option<&Project>, hidden: &HashSet<St
             AgentRole::Main
         },
         parent_title: None,
+        waiting_on,
     }
 }
 
@@ -184,6 +202,7 @@ pub fn request_obs(
         raw_screen: None,
         ready: true,
         reusable_key: false,
+        evidence: Vec::new(),
     };
     let mut answer = TargetAnswer::ReadOnly;
     match &view.item {

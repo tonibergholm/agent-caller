@@ -34,6 +34,7 @@ fn permission() -> Request {
         free_text: false,
         raw_screen: None,
         opened_at: opened_at(),
+        evidence: Vec::new(),
     }
 }
 
@@ -271,6 +272,7 @@ fn agent_serializes_to_wire_shape() {
         role: AgentRole::Subagent,
         parent_title: Some("Plan the rollout".into()),
         incarnation: Some("4.ab12".into()),
+        waiting_on: None,
     };
     let v = serde_json::to_value(&a).unwrap();
     assert_eq!(
@@ -318,6 +320,7 @@ fn an_agent_without_role_fields_is_a_main_agent() {
         role: AgentRole::Main,
         parent_title: None,
         incarnation: None,
+        waiting_on: None,
     })
     .unwrap();
     // An older server sends neither field; a newer one may send a role this build does not know.
@@ -327,4 +330,34 @@ fn an_agent_without_role_fields_is_a_main_agent() {
     assert_eq!((a.role, a.parent_title), (AgentRole::Main, None));
     v["role"] = json!("something_new");
     assert_eq!(serde_json::from_value::<Agent>(v).unwrap().role, AgentRole::Main);
+}
+
+#[test]
+fn evidence_and_waiting_on_are_additive() {
+    // Older daemons send neither field: both decode empty, and empty fields
+    // are not sent, so older clients see the same JSON as before.
+    let mut r = permission();
+    let v = serde_json::to_value(&r).unwrap();
+    assert!(v.get("evidence").is_none());
+    assert_eq!(serde_json::from_value::<Request>(v).unwrap().evidence, vec![]);
+    r.evidence = vec![RequestEvidence::Command { command: "npm test".into(), cwd: "/srv".into() }];
+    assert_eq!(
+        serde_json::to_value(&r).unwrap()["evidence"],
+        json!([{"type": "command", "command": "npm test", "cwd": "/srv"}])
+    );
+    // A newer evidence type decodes as unknown, and the request with it.
+    let mut v = serde_json::to_value(&r).unwrap();
+    v["evidence"] = json!([{"type": "diff", "path": "a.rs"}, {"type": "command", "command": "ls", "cwd": "/"}]);
+    let r = serde_json::from_value::<Request>(v).unwrap();
+    assert_eq!(r.evidence[0], RequestEvidence::Unknown);
+    assert!(matches!(&r.evidence[1], RequestEvidence::Command { command, .. } if command == "ls"));
+
+    let a = serde_json::from_value::<Agent>(json!({
+        "id": "a", "machine_id": "m", "source": "t3", "kind": "codex", "title": "t",
+        "cwd": null, "project": null, "state": "needs_you", "state_since": "2026-10-07T12:00:00.000Z",
+        "failed": false, "last_message": null, "pending": null, "can_send": true
+    }))
+    .unwrap();
+    assert_eq!(a.waiting_on, None);
+    assert!(serde_json::to_value(&a).unwrap().get("waiting_on").is_none());
 }

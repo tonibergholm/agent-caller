@@ -1,7 +1,7 @@
 use crate::{
     Timing,
     actions::{Action, ActionKind, ActionOwner, Actions, Semantics, TextSemantics, check_reason, notice_for},
-    commands::Command,
+    commands::{Command, Outcome},
     conn::{self, MachineHandle, MachineState, now_ms},
     endpoint::{self, Endpoint},
     settings::{EndpointConfig, MachineEntry, MachineSecret, SecretError, SecretErrorKind, SecretStatus, SecretStore, Settings},
@@ -284,11 +284,38 @@ mod tests {
         assert_eq!(default_machine_name("box.example.org"), "box");
     }
 }
+/// Where one of this inbox's answers stands (see `Inner::sent`).
+enum Sent {
+    InFlight,
+    Delivered,
+    /// The result was lost: whose answer `by: inbox` confirmed is unknown.
+    Uncertain,
+    /// `by: inbox` arrived while in flight and was read as this inbox's; the
+    /// result corrects that if it says the claim was lost.
+    Assumed,
+}
+
+/// Whether this inbox's answer is the one confirmed: `None` when its result
+/// was lost. An answer still in flight counts as this inbox's; if its result
+/// then says it lost the claim, that result's notice replaces this one.
+fn sent_delivered(s: &Sent) -> Option<bool> {
+    match s {
+        Sent::Delivered | Sent::InFlight | Sent::Assumed => Some(true),
+        Sent::Uncertain => None,
+    }
+}
+
 struct Inner {
     settings: Settings,
     machines: Vec<Machine>,
     actions: Actions,
     busy: HashSet<String>,
+    /// This inbox's answers per `(machine key, request id)`, from before the
+    /// command goes out until the request resolves. Only the inbox whose
+    /// command returned `delivered` holds the claim (first answer wins), so
+    /// that result, not the option, says whose answer `by: inbox` confirmed.
+    /// In memory only: after a restart a confirmation reads as another's.
+    sent: HashMap<(String, String), Sent>,
     notices: HashMap<String, (Notice, Instant)>,
     #[allow(dead_code)] // Reserved for the notification state added by Task 11.
     notified: NotifyGate,
@@ -380,6 +407,7 @@ impl Inbox {
                 settings,
                 actions: Actions::default(),
                 busy: HashSet::new(),
+                sent: HashMap::new(),
                 notices: HashMap::new(),
                 notified: NotifyGate::default(),
             }),
@@ -1053,12 +1081,18 @@ impl Inbox {
                     incarnation,
                 },
             };
+            let sent = match &cmd {
+                Command::Answer { request_id, .. } | Command::AnswerText { request_id, .. } => {
+                    Some((action.machine_key.clone(), request_id.clone()))
+                }
+                _ => None,
+            };
             {
-                self.inner
-                    .lock()
-                    .unwrap()
-                    .busy
-                    .insert(action.card_key.clone());
+                let mut inner = self.inner.lock().unwrap();
+                inner.busy.insert(action.card_key.clone());
+                if let Some(k) = &sent {
+                    inner.sent.insert(k.clone(), Sent::InFlight);
+                }
             }
             let ib = self.clone();
             tokio::spawn(async move {
@@ -1080,7 +1114,30 @@ impl Inbox {
                 }
                 let mut inner = ib.inner.lock().unwrap();
                 inner.busy.remove(&action.card_key);
-                if let Some(out) = out
+                let entry = sent.as_ref().and_then(|k| inner.sent.remove(k));
+                let assumed = matches!(entry, Some(Sent::Assumed));
+                // The request resolved some other way first (terminal, agent):
+                // its notice says what happened, not this refusal's. A lost
+                // result still says so (a new epoch also drops the record).
+                let resolved_elsewhere = sent.is_some()
+                    && entry.is_none()
+                    && matches!(out, Some(Outcome::Failed { .. }));
+                if let (Some(Sent::InFlight), Some(k)) = (entry, sent) {
+                    // Not resolved yet: keep what the result says for it.
+                    match out {
+                        Some(Outcome::Delivered) => _ = inner.sent.insert(k, Sent::Delivered),
+                        Some(Outcome::Uncertain) => _ = inner.sent.insert(k, Sent::Uncertain),
+                        _ => {}
+                    }
+                }
+                if assumed && matches!(out, Some(Outcome::Failed { .. } | Outcome::NotSent(_))) {
+                    // It lost the claim after all.
+                    inner.notices.insert(
+                        action.card_key,
+                        (view::inbox_answer_notice(Some(false)), Instant::now() + ib.opts.timing.notice_ttl),
+                    );
+                } else if !resolved_elsewhere
+                    && let Some(out) = out
                     && let Some(n) = view::notice_for_outcome(&out)
                 {
                     inner.notices.insert(
@@ -1157,22 +1214,35 @@ impl Inbox {
                 }
             }
             conn::MachineEvent::Resolved {
+                request_id,
                 agent_id,
                 by,
                 reason,
                 message,
                 ..
             } => {
-                if let Some(n) = view::resolution_notice(by, reason, message.as_deref()) {
-                    let incarnation = m
-                        .handle
-                        .as_ref()
-                        .and_then(|h| h.state().borrow().session.agents.get(&agent_id).and_then(|a| a.incarnation.clone()));
-                    inner.notices.insert(
-                        view::card_key(key, &agent_id, incarnation.as_deref()),
-                        (n, Instant::now() + self.opts.timing.notice_ttl),
-                    );
+                let incarnation = m
+                    .handle
+                    .as_ref()
+                    .and_then(|h| h.state().borrow().session.agents.get(&agent_id).and_then(|a| a.incarnation.clone()));
+                let card_key = view::card_key(key, &agent_id, incarnation.as_deref());
+                let k = (key.to_owned(), request_id);
+                let n = match (by, inner.sent.remove(&k)) {
+                    (acd_protocol::ResolvedBy::Inbox, Some(Sent::InFlight)) => {
+                        inner.sent.insert(k, Sent::Assumed);
+                        Some(view::inbox_answer_notice(Some(true)))
+                    }
+                    (acd_protocol::ResolvedBy::Inbox, Some(s)) => Some(view::inbox_answer_notice(sent_delivered(&s))),
+                    (acd_protocol::ResolvedBy::Inbox, None) => Some(view::inbox_answer_notice(Some(false))),
+                    _ => view::resolution_notice(by, reason, message.as_deref()),
+                };
+                if let Some(n) = n {
+                    inner.notices.insert(card_key, (n, Instant::now() + self.opts.timing.notice_ttl));
                 }
+            }
+            // Request ids start over in a new epoch.
+            conn::MachineEvent::Welcomed { change: crate::session::EpochChange::New, .. } => {
+                inner.sent.retain(|(m, _), _| m != key);
             }
             conn::MachineEvent::Welcomed { .. } | conn::MachineEvent::Ready { .. } => {}
         }
@@ -1269,6 +1339,10 @@ impl Inbox {
             },
         };
         let _ = entry;
+        // One answer at a time: the first is still in flight.
+        if inner.busy.contains(card_key) {
+            return Err(PickError::AlreadyCounting);
+        }
         inner.actions.add(a)?;
         drop(inner);
         self.wake();
@@ -1308,6 +1382,9 @@ impl Inbox {
         if !req.is_answerable() || !req.free_text || req.status != acd_protocol::RequestStatus::Open
         {
             return Err(PickError::NotAnswerable);
+        }
+        if inner.busy.contains(card_key) {
+            return Err(PickError::AlreadyCounting);
         }
         let now = Instant::now();
         let id = uuid::Uuid::new_v4().to_string();

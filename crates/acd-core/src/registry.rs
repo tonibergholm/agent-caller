@@ -26,6 +26,8 @@ pub struct AgentObs {
     pub can_send: bool,
     pub role: AgentRole,
     pub parent_title: Option<String>,
+    /// Why the agent needs the user without a request (PROTOCOL.md §6).
+    pub waiting_on: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -46,6 +48,8 @@ pub struct RequestObs {
     /// (Codex and herdr fingerprint keys). Claude `prompt_id` and T3 request
     /// ids are unique per occurrence, so once resolved they never reopen.
     pub reusable_key: bool,
+    /// What the source supplied beside the request (PROTOCOL.md §6).
+    pub evidence: Vec<RequestEvidence>,
 }
 
 /// A client keeps no agent that encodes to more than `MAX_AGENT_BYTES`
@@ -82,9 +86,21 @@ impl RequestObs {
     /// A request that does not fit is read-only, like a cut command: nothing
     /// is left that could be answered without seeing all of it.
     fn bounded(mut self) -> Self {
-        let size = serde_json::to_vec(&(&self.title, &self.detail, &self.options, &self.questions, &self.raw_screen))
-            .map_or(usize::MAX, |v| v.len());
-        if size > MAX_REQUEST_BYTES {
+        let size = |o: &Self| {
+            let ev = match o.evidence.is_empty() {
+                true => Ok(0),
+                false => serde_json::to_vec(&o.evidence).map(|v| v.len() + 1),
+            };
+            serde_json::to_vec(&(&o.title, &o.detail, &o.options, &o.questions, &o.raw_screen))
+                .and_then(|v| ev.map(|e| v.len().saturating_add(e)))
+                .unwrap_or(usize::MAX)
+        };
+        // Evidence repeats what the detail shows: drop it before it can make
+        // an answerable request read-only.
+        if size(&self) > MAX_REQUEST_BYTES {
+            self.evidence.clear();
+        }
+        if size(&self) > MAX_REQUEST_BYTES {
             self.answer_path = AnswerPath::None;
             self.detail = TOO_LARGE.into();
             self.options.clear();
@@ -630,6 +646,8 @@ impl Registry {
             ),
             None => (None, now),
         };
+        // Only for an agent with nothing to answer (PROTOCOL.md §6.2).
+        let waiting_on = o.waiting_on.filter(|_| pending.is_none());
         let agent = Agent {
             id: o.id.clone(),
             machine_id: self.machine_id.clone(),
@@ -647,6 +665,7 @@ impl Registry {
             role: o.role,
             parent_title: o.parent_title,
             incarnation: self.incarnations.get(&o.id).cloned(),
+            waiting_on,
         };
         if self.agents.get(&o.id) == Some(&agent) {
             return vec![];
@@ -746,6 +765,7 @@ impl Registry {
             free_text: o.free_text,
             raw_screen: o.raw_screen.clone(),
             opened_at: Utc::now(),
+            evidence: o.evidence.clone(),
         };
         self.claim_key(&o.key, &o.agent_id, &rid, o.reusable_key);
         self.requests.insert(
@@ -766,6 +786,7 @@ impl Registry {
             a.state_since = Utc::now();
         }
         a.pending = Some(req.clone());
+        a.waiting_on = None;
         out.push(Change::RequestOpened(req));
         out.push(Change::AgentUpdated(a.clone()));
         out
@@ -801,7 +822,8 @@ impl Registry {
             || e.req.detail != o.detail
             || e.req.options != o.options
             || e.req.questions != o.questions
-            || e.req.free_text != o.free_text;
+            || e.req.free_text != o.free_text
+            || e.req.evidence != o.evidence;
         if semantic_changed {
             e.req.revision = e
                 .req
@@ -819,6 +841,7 @@ impl Registry {
         e.req.questions = o.questions.clone();
         e.req.free_text = o.free_text;
         e.req.raw_screen = o.raw_screen.clone();
+        e.req.evidence = o.evidence.clone();
         e.ready = o.ready;
         if e.req == before {
             return vec![];
@@ -959,6 +982,7 @@ mod tests {
                     free_text: false,
                     raw_screen: None,
                     opened_at: Utc::now(),
+                    evidence: Vec::new(),
                 },
                 key: CorrelationKey("key".into()),
                 ready: true,
@@ -991,6 +1015,7 @@ mod tests {
             can_send: true,
             role: AgentRole::Main,
             parent_title: None,
+            waiting_on: None,
         }));
     }
 
@@ -1025,6 +1050,7 @@ mod tests {
             raw_screen: None,
             ready: true,
             reusable_key: true,
+            evidence: Vec::new(),
         }
     }
 
@@ -1068,6 +1094,7 @@ mod tests {
             can_send: true,
             role: AgentRole::Main,
             parent_title: None,
+            waiting_on: None,
         }));
         let agent = registry.agents().remove(0);
         assert!(serde_json::to_vec(&agent).unwrap().len() <= MAX_AGENT_BYTES);
@@ -1095,6 +1122,7 @@ mod tests {
             raw_screen: Some("x".repeat(n)),
             ready: false,
             reusable_key: true,
+            evidence: Vec::new(),
         };
         let agent_with = |cwd: String| AgentObs {
             id: "agent".into(),
@@ -1109,6 +1137,7 @@ mod tests {
             can_send: true,
             role: AgentRole::Main,
             parent_title: Some("😀".repeat(200)),
+            waiting_on: None,
         };
         for cwd in ["😀".repeat(5000), "\"".repeat(5000)] {
             for screen_len in [40_000, 48_000] {
@@ -1158,6 +1187,7 @@ mod tests {
             can_send: true,
             role: AgentRole::Main,
             parent_title: None,
+            waiting_on: None,
         }));
         let mut request = RequestObs {
             agent_id: "agent".into(),
@@ -1173,6 +1203,7 @@ mod tests {
             raw_screen: None,
             ready: true,
             reusable_key: true,
+            evidence: Vec::new(),
         };
         registry.apply(Observation::RequestSeen(request.clone()));
         let id = registry.agents()[0].pending.as_ref().unwrap().id.clone();

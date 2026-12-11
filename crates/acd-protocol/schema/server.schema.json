@@ -77,6 +77,13 @@
         },
         "title": {
           "type": "string"
+        },
+        "waiting_on": {
+          "description": "Why the agent needs the user when there is no request to answer\n(T3: a background task waiting on the user), in the source's own\nwords. Set only with `state: needs_you` and `pending: null`. Absent\notherwise and from older daemons.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -359,6 +366,13 @@
         "detail": {
           "type": "string"
         },
+        "evidence": {
+          "description": "Additive: absent means none (older daemons and sources without it).",
+          "items": {
+            "$ref": "#/$defs/RequestEvidence"
+          },
+          "type": "array"
+        },
         "free_text": {
           "type": "boolean"
         },
@@ -419,6 +433,44 @@
         "opened_at"
       ],
       "type": "object"
+    },
+    "RequestEvidence": {
+      "description": "Material the source supplied next to a request, so the user can judge it\nwithout leaving the inbox. Additive: absent means none. A client shows\nonly the types it knows; an unknown `type` decodes as `unknown` and is\nignored. Evidence never widens what an answer approves: the request's\n`detail` and options stay the authority.",
+      "oneOf": [
+        {
+          "description": "The exact command a permission would run, escaped as the detail\nshows it (`command` equals the command lines of `detail`), and the\ndirectory the source reported it runs in. Sent only when the\ndirectory can be shown as is, with no control or invisible character.",
+          "properties": {
+            "command": {
+              "type": "string"
+            },
+            "cwd": {
+              "type": "string"
+            },
+            "type": {
+              "const": "command",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "command",
+            "cwd"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "RequestKind": {
       "enum": [

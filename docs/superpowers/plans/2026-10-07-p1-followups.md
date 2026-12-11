@@ -249,8 +249,26 @@ and `-local.md`). Core 1 to 8 and local F1 to F5 are fixed.
   does not reach `block_in_place`; a reader busy past the cap closes with "T3
   did not answer a ping" (a distinct reason would help); `write_timeout` covers
   a whole frame, not write progress.
+- **Background input wait (2026-12-11).** `needsUserAction` maps to
+  `needs_you` with `waiting_on` (PROTOCOL.md §6.2). Verified against T3 Code's
+  bundled schema and the fake server only, not a live thread. There is no way
+  back to the thread yet: T3 opens `t3code://threads/<environmentId>/<threadId>`,
+  but acd does not know the environment id. No desktop notification fires for
+  it either (notifications follow `request.opened`).
 - **T3 cursor retention.** A busy root thread re-pulls a ~24 MB snapshot after
   each `release()`; keep the cursor for Working-class releases.
+
+## Delivery attribution (#144)
+
+- **"Confirmed" vs "answered from another inbox"** comes from this inbox's own
+  command result, held in memory (`Inbox::sent`). Known gaps, declined as too
+  rare for the slice: a pick that lands in the microseconds between a
+  countdown ending and `busy` being set; a Reply and an answer sharing one
+  `busy` entry; a re-paired endpoint whose restarted daemon reuses a request
+  id (records are cleared on a new epoch, not on a new handle); a terminal
+  answer during flight followed by a lost result reads "Not confirmed. Check
+  the terminal." instead of "Answered in the terminal". A daemon-side
+  "answered by client X" field on `request.resolved` would remove them all.
 
 ## Mac app
 

@@ -20,4 +20,11 @@ parent_title: string | null,
  * agent took the pane). Absent when the source cannot tell. A client
  * echoes it in `agent.send`.
  */
-incarnation?: string | null, };
+incarnation?: string | null, 
+/**
+ * Why the agent needs the user when there is no request to answer
+ * (T3: a background task waiting on the user), in the source's own
+ * words. Set only with `state: needs_you` and `pending: null`. Absent
+ * otherwise and from older daemons.
+ */
+waiting_on?: string | null, };

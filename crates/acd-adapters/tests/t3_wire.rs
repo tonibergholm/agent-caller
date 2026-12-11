@@ -774,6 +774,7 @@ fn request_for(obs: &acd_core::RequestObs) -> Request {
         free_text: false,
         raw_screen: None,
         opened_at: chrono::Utc::now(),
+        evidence: Vec::new(),
     }
 }
 

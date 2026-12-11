@@ -13,6 +13,12 @@ use crate::{
 
 pub const NOTICE_ANSWERED_ELSEWHERE: &str = "Answered elsewhere";
 pub const NOTICE_CHECK_TERMINAL: &str = "Check the terminal";
+/// The answer may or may not have reached the agent (`by: uncertain`).
+pub const NOTICE_NOT_CONFIRMED: &str = "Not confirmed. Check the terminal.";
+/// The source confirmed the answer this inbox sent.
+pub const NOTICE_CONFIRMED: &str = "Answer confirmed";
+/// The source confirmed an inbox answer, but not the one this inbox sent.
+pub const NOTICE_ANSWERED_BY_ANOTHER: &str = "Answered from another inbox";
 pub const NOTICE_OFFLINE_NOT_SENT: &str = "Offline. Nothing was sent.";
 pub const NOTICE_REQUEST_CHANGED: &str = "The request changed. Nothing was sent.";
 pub const NOTICE_NOT_PAIRED: &str =
@@ -278,7 +284,7 @@ pub fn notice_for_outcome(outcome: &Outcome) -> Option<Notice> {
         Outcome::Failed { code, .. } => Some(notice_for_error(*code)),
         Outcome::Uncertain => Some(Notice {
             tone: NoticeTone::Warning,
-            text: NOTICE_CHECK_TERMINAL.into(),
+            text: NOTICE_NOT_CONFIRMED.into(),
         }),
         Outcome::NotSent(NotSent::Offline) => Some(Notice {
             tone: NoticeTone::Warning,
@@ -324,11 +330,27 @@ pub fn resolution_notice(
             tone: NoticeTone::Info,
             text: "Answered in the terminal".into(),
         }),
-        ResolvedBy::Uncertain | ResolvedBy::Lost | ResolvedBy::Unknown => Some(Notice {
+        ResolvedBy::Uncertain => Some(Notice {
+            tone: NoticeTone::Warning,
+            text: NOTICE_NOT_CONFIRMED.into(),
+        }),
+        ResolvedBy::Lost | ResolvedBy::Unknown => Some(Notice {
             tone: NoticeTone::Warning,
             text: NOTICE_CHECK_TERMINAL.into(),
         }),
         ResolvedBy::Inbox | ResolvedBy::Agent | ResolvedBy::Superseded => None,
+    }
+}
+
+/// The notice for `by: inbox`, which says the source confirmed an inbox
+/// answer but not whose. `mine`: this inbox's own command for the request
+/// returned `delivered` (its claim is the confirmed one), did not, or its
+/// result was lost (`None`: not confirmed as this inbox's).
+pub fn inbox_answer_notice(mine: Option<bool>) -> Notice {
+    match mine {
+        Some(true) => Notice { tone: NoticeTone::Info, text: NOTICE_CONFIRMED.into() },
+        Some(false) => Notice { tone: NoticeTone::Info, text: NOTICE_ANSWERED_BY_ANOTHER.into() },
+        None => Notice { tone: NoticeTone::Warning, text: NOTICE_NOT_CONFIRMED.into() },
     }
 }
 
@@ -1027,7 +1049,7 @@ mod tests {
         );
         assert_eq!(
             notice_for_outcome(&super::Outcome::Uncertain).unwrap().text,
-            "Check the terminal"
+            "Not confirmed. Check the terminal."
         );
         assert_eq!(
             notice_for_outcome(&super::Outcome::NotSent(NotSent::Offline))
@@ -1048,7 +1070,7 @@ mod tests {
         );
         assert_eq!(
             resolution_notice(ResolvedBy::Uncertain, None, None).unwrap().text,
-            "Check the terminal"
+            "Not confirmed. Check the terminal."
         );
         assert_eq!(
             resolution_notice(ResolvedBy::Lost, None, None).unwrap().text,
@@ -1091,9 +1113,16 @@ mod tests {
         );
         assert_eq!(
             resolution_notice(ResolvedBy::Uncertain, None, Some("  ")).unwrap().text,
-            NOTICE_CHECK_TERMINAL,
+            NOTICE_NOT_CONFIRMED,
             "a blank message falls back to the generic notice"
         );
+    }
+
+    #[test]
+    fn an_inbox_resolution_is_confirmed_only_for_this_inboxs_delivery() {
+        assert_eq!(inbox_answer_notice(Some(true)).text, NOTICE_CONFIRMED);
+        assert_eq!(inbox_answer_notice(Some(false)).text, NOTICE_ANSWERED_BY_ANOTHER);
+        assert_eq!(inbox_answer_notice(None).text, NOTICE_NOT_CONFIRMED, "a lost result is never claimed either way");
     }
 
     #[test]
@@ -1106,7 +1135,7 @@ mod tests {
             resolution_notice(ResolvedBy::Uncertain, Some(ResolveReason::Unknown), None)
                 .unwrap()
                 .text,
-            "Check the terminal"
+            NOTICE_NOT_CONFIRMED
         );
         assert_eq!(
             resolution_notice(ResolvedBy::Inbox, Some(ResolveReason::StrayKeystroke), None),

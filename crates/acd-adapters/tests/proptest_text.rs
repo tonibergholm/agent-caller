@@ -127,6 +127,7 @@ fn as_request(o: &acd_core::RequestObs) -> Request {
         free_text: o.free_text,
         raw_screen: o.raw_screen.clone(),
         opened_at: Timestamp::from_timestamp_millis(0).unwrap(),
+        evidence: Vec::new(),
     }
 }
 

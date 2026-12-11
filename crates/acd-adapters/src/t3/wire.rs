@@ -368,9 +368,23 @@ impl ShellThread {
             .is_some_and(|until| until > now)
     }
 
-    /// The thread has an open request for the user.
+    /// The first background task T3 marks as waiting on the user
+    /// (`needsUserAction: true`, e.g. a sign-in the agent waits for). T3
+    /// shows such a thread as waiting for input; there is no request to
+    /// answer.
+    pub fn user_action_task(&self) -> Option<&Value> {
+        match &self.pending_background_tasks {
+            Some(Value::Array(a)) => a
+                .iter()
+                .find(|t| t.get("needsUserAction") == Some(&Value::Bool(true))),
+            _ => None,
+        }
+    }
+
+    /// The thread has an open request for the user, or background work that
+    /// waits on the user.
     pub fn needs_user(&self) -> bool {
-        self.pending_runtime_request.is_some()
+        self.pending_runtime_request.is_some() || self.user_action_task().is_some()
     }
 
     /// Whether acd shows this thread (spec 6.5, "Visibility"): a root,

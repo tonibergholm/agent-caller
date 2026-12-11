@@ -9,6 +9,20 @@ config and the `acd/1` protocol may change without a major version bump.
 
 ### Added
 
+- Evidence beside the decision: a `Bash` permission from the Claude or Codex
+  hooks carries `Request.evidence` (`command` with the hook's `cwd`), and the
+  card heads the command with the directory it runs in. Additive; without it
+  the card shows the detail as before (PROTOCOL.md §6.2).
+- T3 background input wait: a thread whose background task has
+  `needsUserAction` needs you with no request and says why
+  (`Agent.waiting_on`), with "Continue in T3" instead of an answer. Other
+  background work stays working.
+- Honest delivery on cards: "Sent. Waiting for the agent to confirm." while a
+  request is answering, "Answer confirmed" on the inbox whose answer the
+  source confirmed, "Answered from another inbox" on the others, and "Not
+  confirmed. Check the terminal." when the resolution or this inbox's own
+  result is uncertain. An inbox takes one answer per card at a time.
+
 - Android, foreground inbox over Tailscale (`apps/android`, `docs/android.md`):
   pair by pasting the `acd pair` line, list the cards, answer with the same
   whole-or-read-only rules as the other clients. Machine secrets are kept in

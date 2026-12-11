@@ -148,6 +148,7 @@ fuzz_target!(|i: Input| {
         can_send: true,
         role: AgentRole::Main,
         parent_title: None,
+        waiting_on: None,
     }));
     r.apply(Observation::RequestSeen(obs.clone()));
     for a in r.agents() {

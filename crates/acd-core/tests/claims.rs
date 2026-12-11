@@ -15,6 +15,7 @@ fn agent(id: &str, can_send: bool) -> AgentObs {
         can_send,
         role: AgentRole::Main,
         parent_title: None,
+        waiting_on: None,
     }
 }
 
@@ -39,6 +40,7 @@ fn perm(key: &str) -> RequestObs {
         raw_screen: None,
         ready: true,
         reusable_key: true,
+        evidence: Vec::new(),
     }
 }
 

@@ -114,6 +114,14 @@ fn clean_request(r: &mut Request) {
     if escaped {
         r.answer_path = acd_protocol::AnswerPath::None;
     }
+    // Evidence is only shown, never answered: an item that would need
+    // escaping is not what the peer sent, so it is dropped, not altered.
+    r.evidence.retain_mut(|e| match e {
+        acd_protocol::RequestEvidence::Command { command, cwd } => {
+            !clean(command) && !clean(cwd) && !cwd.contains(['\n', '\t'])
+        }
+        acd_protocol::RequestEvidence::Unknown => false,
+    });
 }
 
 fn clean_machine(m: &mut Machine) {
@@ -130,6 +138,7 @@ fn clean_agent(a: &mut Agent) {
     clean_opt(&mut a.project);
     clean_opt(&mut a.last_message);
     clean_opt(&mut a.parent_title);
+    clean_opt(&mut a.waiting_on);
     a.pending.iter_mut().for_each(clean_request);
 }
 
@@ -591,6 +600,30 @@ mod tests {
             {"id":"a","label":"Yes","description":null,"effect":"allow"}]})).unwrap();
         let Applied::Opened(r) = s.apply(&ServerMessage::RequestOpened { epoch: "e1".into(), seq: 2, request: req }) else { panic!() };
         assert_eq!(r.answer_path, acd_protocol::AnswerPath::Hook);
+    }
+
+    /// Evidence from a peer is shown as sent or not at all; a hostile
+    /// `waiting_on` is escaped like every other agent string.
+    #[test]
+    fn evidence_that_needs_escaping_is_dropped_and_waiting_on_is_cleaned() {
+        let mut s = Session::default();
+        s.welcome(machine(), vec![], "e1", 0);
+        s.apply(&snap("e1", 1, &[]));
+        let req: Request = serde_json::from_value(serde_json::json!({"id":"r1","agent_id":"a","kind":"permission",
+            "status":"open","answer_path":"hook","title":"Bash","detail":"$ ls","free_text":false,
+            "raw_screen":null,"questions":null,"opened_at":"2026-10-08T00:00:00.000Z","options":[
+            {"id":"a","label":"Yes","description":null,"effect":"allow"}],"evidence":[
+            {"type":"command","command":"ls","cwd":"/srv/\u{202E}x"},
+            {"type":"command","command":"ls","cwd":"/srv\n/etc"},
+            {"type":"command","command":"ls","cwd":"/srv"},
+            {"type":"diff","path":"a.rs"}]})).unwrap();
+        let Applied::Opened(r) = s.apply(&ServerMessage::RequestOpened { epoch: "e1".into(), seq: 2, request: req }) else { panic!() };
+        assert_eq!(r.evidence, vec![acd_protocol::RequestEvidence::Command { command: "ls".into(), cwd: "/srv".into() }]);
+        assert_eq!(r.answer_path, acd_protocol::AnswerPath::Hook, "evidence never decides answerability");
+        let mut a = agent("w");
+        a.waiting_on = Some("sign in\u{202E}".into());
+        s.apply(&ServerMessage::AgentUpdated { epoch: "e1".into(), seq: 3, agent: a });
+        assert_eq!(s.agents["w"].waiting_on.as_deref(), Some("sign in\\u{202e}"));
     }
 
     /// The question header is shown, so escaping it makes the request

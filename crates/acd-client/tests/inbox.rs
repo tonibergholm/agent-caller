@@ -2693,3 +2693,116 @@ fn the_secret_status_is_json_but_not_in_the_mac_bindings() {
     };
     assert_eq!(serde_json::to_value(&view).unwrap()["secret"], "ok");
 }
+
+fn notice_text(ib: &Inbox) -> Option<String> {
+    ib.view().borrow().cards.iter().find(|c| c.key == "m1/a1").and_then(|c| c.notice.as_ref()).map(|n| n.text.clone())
+}
+
+async fn notice_until(ib: &Inbox, text: &str) {
+    view_until(ib, text, |v| {
+        v.cards.iter().any(|c| c.key == "m1/a1" && c.notice.as_ref().is_some_and(|n| n.text == text))
+    })
+    .await;
+}
+
+
+
+/// Sends `by: inbox` for a1, then a terminal resolution for the working agent
+/// a2 and waits for a2's notice. One watcher handles a machine's events in
+/// order, so a1's resolution has been handled when this returns.
+async fn resolve_by_inbox_and_sync(ib: &Inbox, c: &FakeConn, seq: u64) {
+    c.send(serde_json::json!({"type":"request.resolved","epoch":"e1","seq":seq,"request_id":ANSWER_REQ,"agent_id":"a1","by":"inbox","option_id":"allow"})).await;
+    c.send(serde_json::json!({"type":"request.resolved","epoch":"e1","seq":seq + 1,"request_id":"r-a2","agent_id":"a2","by":"terminal"})).await;
+    view_until(ib, "the marker resolution", |v| {
+        v.cards.iter().any(|c| c.key == "m1/a2" && c.notice.as_ref().is_some_and(|n| n.text == "Answered in the terminal"))
+    })
+    .await;
+}
+
+async fn add_marker_agent(ib: &Inbox, c: &FakeConn, seq: u64) {
+    c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":seq,"agent":working_agent("a2")})).await;
+    view_until(ib, "a2", |v| v.cards.iter().any(|c| c.key == "m1/a2")).await;
+}
+
+/// `by: inbox` can beat this inbox's result: it reads as this inbox's
+/// answer, and a result that says the claim was lost corrects it.
+#[tokio::test]
+async fn a_confirmation_before_a_losing_result_is_corrected() {
+    for (result, expect) in [
+        (serde_json::json!({"ok":true,"outcome":"delivered"}), NOTICE_CONFIRMED),
+        (serde_json::json!({"ok":false,"error":{"code":"request_busy","message":"busy"}}), NOTICE_ANSWERED_BY_ANOTHER),
+    ] {
+        let (f, c, ib) = setup().await;
+        add_marker_agent(&ib, &c, 2).await;
+        ib.pick("m1/a1", ANSWER_REQ, "allow", 1).unwrap();
+        ib.expire_countdowns_for_test();
+        let frame = answer_frame(&f).await;
+        resolve_by_inbox_and_sync(&ib, &c, 3).await;
+        assert_eq!(notice_text(&ib).as_deref(), Some(NOTICE_CONFIRMED));
+        let mut r = result.clone();
+        r["type"] = "result".into();
+        r["id"] = frame["id"].clone();
+        c.send(r).await;
+        notice_until(&ib, expect).await;
+    }
+}
+
+/// One answer per card at a time: a second pick while the first is in flight
+/// is refused, so two commands never share the record of what was sent.
+#[tokio::test]
+async fn a_second_answer_while_the_first_is_in_flight_is_refused() {
+    let (f, _c, ib) = setup().await;
+    ib.pick("m1/a1", ANSWER_REQ, "allow", 1).unwrap();
+    ib.expire_countdowns_for_test();
+    answer_frame(&f).await;
+    assert!(matches!(ib.pick("m1/a1", ANSWER_REQ, "deny", 1), Err(PickError::AlreadyCounting)));
+}
+
+/// A lost result never claims the confirmation either way, in either order.
+#[tokio::test]
+async fn a_lost_result_reads_not_confirmed_in_either_order() {
+    for resolution_first in [true, false] {
+        let timing = acd_client::Timing { stale_inflight: Duration::ZERO, ..held() };
+        let (f, c, ib) = setup_with(timing).await;
+        add_marker_agent(&ib, &c, 2).await;
+        let mut rx = ib.action_outcomes();
+        let id = ib.pick("m1/a1", ANSWER_REQ, "allow", 1).unwrap();
+        ib.expire_countdowns_for_test();
+        answer_frame(&f).await;
+        if resolution_first {
+            resolve_by_inbox_and_sync(&ib, &c, 3).await;
+        }
+        // Same epoch, but the command is too old to resend: Uncertain.
+        c.close(1001).await;
+        let c2 = f.next_connection().await;
+        loop {
+            match next_outcome(&mut rx, &id).await {
+                ActionOutcome::Uncertain => break,
+                ActionOutcome::Fired => continue,
+                o => panic!("{o:?}"),
+            }
+        }
+        notice_until(&ib, NOTICE_NOT_CONFIRMED).await;
+        if !resolution_first {
+            // The late resolution is handled and the warning stays.
+            c2.send(serde_json::json!({"type":"snapshot","epoch":"e1","seq":2,"agents":[pending_agent(), working_agent("a2")]})).await;
+            resolve_by_inbox_and_sync(&ib, &c2, 3).await;
+            assert_eq!(notice_text(&ib).as_deref(), Some(NOTICE_NOT_CONFIRMED));
+        }
+    }
+}
+
+/// A terminal answer while this inbox's answer is in flight keeps its own
+/// notice; the failing result does not turn it into another inbox's answer.
+#[tokio::test]
+async fn a_terminal_answer_during_flight_is_not_read_as_another_inbox() {
+    let (f, c, ib) = setup().await;
+    ib.pick("m1/a1", ANSWER_REQ, "allow", 1).unwrap();
+    ib.expire_countdowns_for_test();
+    let frame = answer_frame(&f).await;
+    c.send(serde_json::json!({"type":"request.resolved","epoch":"e1","seq":2,"request_id":ANSWER_REQ,"agent_id":"a1","by":"terminal"})).await;
+    notice_until(&ib, "Answered in the terminal").await;
+    c.send(serde_json::json!({"type":"result","id":frame["id"],"ok":false,"error":{"code":"request_gone","message":"gone"}})).await;
+    view_until(&ib, "the result handled", |v| v.cards.iter().any(|c| c.key == "m1/a1" && !c.busy)).await;
+    assert_eq!(notice_text(&ib).as_deref(), Some("Answered in the terminal"));
+}

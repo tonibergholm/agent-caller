@@ -278,6 +278,7 @@ fn request_obs(item: &Item, agent_id: &str) -> RequestObs {
         raw_screen: None,
         ready: true,
         reusable_key: false,
+        evidence: Vec::new(),
     }
 }
 
@@ -295,6 +296,7 @@ fn agent_obs(pid: &str, item: &Item, agent_id: &str) -> AgentObs {
         can_send: false,
         role: AgentRole::Main,
         parent_title: None,
+        waiting_on: None,
     }
 }
 

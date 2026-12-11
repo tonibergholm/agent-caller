@@ -490,3 +490,50 @@ test("a non-external card without a request still points to the terminal", () =>
   render(Card, props(c));
   expect(screen.getByText("Answer in terminal")).toBeTruthy();
 });
+
+const bashCard = (evidence?: { type: "command"; command: string; cwd: string }[]) => {
+  const c = card({ key: "m/x", answerable: true, selectable_options: ["allow", "deny"] });
+  c.agent.pending = { ...c.agent.pending!, title: "Bash", detail: "$ npm test\n> && npm run lint\n\"timeout\": 1000", evidence };
+  return c;
+};
+
+test("command evidence puts the cwd on the command it belongs to", () => {
+  const { container } = render(Card, props(bashCard([{ type: "command", command: "npm test\n&& npm run lint", cwd: "/srv/app" }])));
+  const block = container.querySelector(".detail")!;
+  expect(block.querySelector(".cwd")?.textContent).toBe("cwd/srv/app");
+  // The command is shown once, with every other argument, and the answers are unchanged.
+  expect(block.textContent?.match(/npm test/g)?.length).toBe(1);
+  expect(block.textContent).toContain('"timeout": 1000');
+  expect(container.querySelectorAll("button.option:not(:disabled)").length).toBe(2);
+});
+
+test("evidence that does not match the detail, or none at all, shows the detail alone", () => {
+  for (const ev of [undefined, [], [{ type: "command" as const, command: "npm test", cwd: "/elsewhere" }]]) {
+    const { container } = render(Card, props(bashCard(ev)));
+    expect(container.querySelector(".cwd")).toBeNull();
+    expect(container.querySelector(".detail")?.textContent).toContain("npm test");
+    cleanup();
+  }
+});
+
+test("an answer on its way waits for the agent to confirm it", () => {
+  const c = card({ key: "m/x", busy: true });
+  c.agent.pending = { ...c.agent.pending!, status: "answering" };
+  render(Card, props(c));
+  expect(screen.getByRole("status").textContent).toBe("Sent. Waiting for the agent to confirm.");
+  expect(screen.queryByText(/confirmed\b/i)).toBeNull();
+});
+
+test("a T3 background input wait says why and where, with nothing to answer here", () => {
+  const c = card({ key: "m/x" });
+  c.agent = { ...c.agent, source: "t3", pending: null, waiting_on: "gcloud auth login", can_send: false };
+  const { container } = render(Card, props(c));
+  expect(container.querySelector(".waiting")?.textContent).toBe("Waiting on you gcloud auth login");
+  expect(screen.getByText("Continue in T3")).toBeTruthy();
+  expect(container.querySelectorAll("button.option").length).toBe(0);
+  // Without the field (older daemons) the card reads as before.
+  cleanup();
+  c.agent = { ...c.agent, waiting_on: undefined };
+  render(Card, props(c));
+  expect(screen.getByText("Answer in T3")).toBeTruthy();
+});

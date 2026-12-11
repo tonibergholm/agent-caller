@@ -13,10 +13,14 @@ use acd_client::{
     view::TrayColor,
 };
 use acd_core::{Observation, registry::CorrelationKey, testing::*};
-use acd_protocol::{AgentState, ResolvedBy};
+use acd_protocol::{AgentState, RequestEvidence, RequestStatus, ResolvedBy};
 use std::{sync::Arc, time::Duration};
 
 fn inbox(d: &common::Daemon) -> Arc<Inbox> {
+    inbox_as(d, "11111111-1111-4111-8111-111111111111")
+}
+
+fn inbox_as(d: &common::Daemon, client_id: &str) -> Arc<Inbox> {
     let secrets = Arc::new(MemorySecrets::default());
     secrets
         .set(
@@ -29,7 +33,7 @@ fn inbox(d: &common::Daemon) -> Arc<Inbox> {
         )
         .unwrap();
     let settings = Settings {
-        client_id: "11111111-1111-4111-8111-111111111111".into(),
+        client_id: client_id.into(),
         hotkey: DEFAULT_HOTKEY.into(),
         hotkey_migrated: true,
         show_idle: false,
@@ -327,14 +331,14 @@ async fn restart_mid_command_shows_check_the_terminal() {
             card(v, "m1/a1").is_some_and(|c| {
                 c.notice
                     .as_ref()
-                    .is_some_and(|n| n.text == acd_client::view::NOTICE_CHECK_TERMINAL)
+                    .is_some_and(|n| n.text == acd_client::view::NOTICE_NOT_CONFIRMED)
             })
         },
     )
     .await;
     assert_eq!(
         card(&view, "m1/a1").unwrap().notice.as_ref().unwrap().text,
-        "Check the terminal"
+        "Not confirmed. Check the terminal."
     );
     assert!(d.fake.delivered().is_empty());
 }
@@ -366,4 +370,84 @@ async fn acd_down_greys_cards_then_recovers() {
             .any(|m| m.key == "m1" && m.status == MachineStatus::Online)
     })
     .await;
+}
+
+fn notice_is(v: &acd_client::view::InboxView, text: &str) -> bool {
+    card(v, "m1/a1").is_some_and(|c| c.notice.as_ref().is_some_and(|n| n.text == text))
+}
+
+/// `by: inbox` says the source confirmed an inbox answer, not whose: the
+/// inbox that sent it reads "Answer confirmed", another inbox on the same
+/// daemon reads that it was answered elsewhere. Until the source confirms,
+/// both see the request answering, never confirmed.
+#[tokio::test]
+async fn the_answering_inbox_sees_confirmed_and_another_inbox_sees_answered_elsewhere() {
+    let fake = FakeAdapter::gated();
+    let d = common::daemon_with(fake.clone()).await;
+    let mine = inbox(&d);
+    let other = inbox_as(&d, "22222222-2222-4222-8222-222222222222");
+    let request_id = observe_pending(&d.core, "a1", "k1");
+    for i in [&mine, &other] {
+        wait_view(i, "answerable request", |v| card(v, "m1/a1").is_some_and(|c| c.answerable)).await;
+    }
+    mine.pick("m1/a1", &request_id, "allow", 1).unwrap();
+    wait_view(&other, "claimed", |v| card(v, "m1/a1").is_some_and(|c| c.busy)).await;
+    // A losing claim racing the resolution is covered against a scripted peer
+    // in tests/inbox.rs (a_confirmation_before_a_losing_result_is_corrected).
+    fake.open_gate();
+    wait_until("adapter delivery", || d.fake.delivered().len() == 1).await;
+    for i in [&mine, &other] {
+        let v = wait_view(i, "answering, not confirmed", |v| {
+            card(v, "m1/a1").is_some_and(|c| {
+                c.agent.pending.as_ref().is_some_and(|p| p.status == RequestStatus::Answering)
+            })
+        })
+        .await;
+        assert_eq!(card(&v, "m1/a1").unwrap().notice, None);
+    }
+    d.core.observe(Observation::RequestEndedById { request_id, by: ResolvedBy::Inbox });
+    wait_view(&mine, "confirmed", |v| notice_is(v, acd_client::view::NOTICE_CONFIRMED)).await;
+    wait_view(&other, "answered elsewhere", |v| {
+        notice_is(v, acd_client::view::NOTICE_ANSWERED_BY_ANOTHER)
+    })
+    .await;
+}
+
+/// A delivered answer the source could not confirm says so; it never reads
+/// as confirmed.
+#[tokio::test]
+async fn a_delivered_answer_the_source_cannot_confirm_reads_not_confirmed() {
+    let d = common::daemon().await;
+    let inbox = inbox(&d);
+    let request_id = observe_pending(&d.core, "a1", "k1");
+    wait_view(&inbox, "answerable request", |v| card(v, "m1/a1").is_some_and(|c| c.answerable)).await;
+    inbox.pick("m1/a1", &request_id, "allow", 1).unwrap();
+    wait_until("adapter delivery", || d.fake.delivered().len() == 1).await;
+    d.core.observe(Observation::RequestEndedById { request_id, by: ResolvedBy::Uncertain });
+    wait_view(&inbox, "not confirmed", |v| notice_is(v, acd_client::view::NOTICE_NOT_CONFIRMED)).await;
+}
+
+/// Evidence crosses the wire to a remote inbox next to a request without
+/// any; both stay answerable, and evidence changes nothing about the answer.
+#[tokio::test]
+async fn evidence_reaches_a_remote_inbox_and_a_request_without_it_is_unchanged() {
+    let d = common::daemon().await;
+    let inbox = inbox(&d);
+    let evidence = vec![RequestEvidence::Command { command: "npm test".into(), cwd: "/srv/app".into() }];
+    d.core.observe(Observation::AgentUpsert(agent_obs("a1")));
+    d.core.observe(Observation::RequestSeen(acd_core::RequestObs {
+        evidence: evidence.clone(),
+        ..permission_obs("a1", "k1")
+    }));
+    observe_pending(&d.core, "a2", "k2");
+    let v = wait_view(&inbox, "both requests", |v| {
+        card(v, "m1/a1").is_some_and(|c| c.answerable) && card(v, "m1/a2").is_some_and(|c| c.answerable)
+    })
+    .await;
+    let with = card(&v, "m1/a1").unwrap();
+    assert_eq!(with.agent.pending.as_ref().unwrap().evidence, evidence);
+    assert_eq!(with.machine_name, "Test machine");
+    let without = card(&v, "m1/a2").unwrap();
+    assert_eq!(without.agent.pending.as_ref().unwrap().evidence, vec![]);
+    assert_eq!(with.selectable_options, without.selectable_options);
 }

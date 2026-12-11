@@ -101,6 +101,7 @@ pub fn agent_obs(socket_hash: &str, info: &wire::AgentInfo) -> Option<AgentObs> 
         can_send: true,
         role: acd_protocol::AgentRole::Main,
         parent_title: None,
+        waiting_on: None,
     })
 }
 
