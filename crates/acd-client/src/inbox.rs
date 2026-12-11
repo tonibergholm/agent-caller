@@ -1116,6 +1116,12 @@ impl Inbox {
                 inner.busy.remove(&action.card_key);
                 let entry = sent.as_ref().and_then(|k| inner.sent.remove(k));
                 let assumed = matches!(entry, Some(Sent::Assumed));
+                // The request resolved some other way first (terminal, agent):
+                // its notice says what happened, not this refusal's. A lost
+                // result still says so (a new epoch also drops the record).
+                let resolved_elsewhere = sent.is_some()
+                    && entry.is_none()
+                    && matches!(out, Some(Outcome::Failed { .. }));
                 if let (Some(Sent::InFlight), Some(k)) = (entry, sent) {
                     // Not resolved yet: keep what the result says for it.
                     match out {
@@ -1130,7 +1136,8 @@ impl Inbox {
                         action.card_key,
                         (view::inbox_answer_notice(Some(false)), Instant::now() + ib.opts.timing.notice_ttl),
                     );
-                } else if let Some(out) = out
+                } else if !resolved_elsewhere
+                    && let Some(out) = out
                     && let Some(n) = view::notice_for_outcome(&out)
                 {
                     inner.notices.insert(

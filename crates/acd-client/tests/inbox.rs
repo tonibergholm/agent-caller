@@ -2804,5 +2804,5 @@ async fn a_terminal_answer_during_flight_is_not_read_as_another_inbox() {
     notice_until(&ib, "Answered in the terminal").await;
     c.send(serde_json::json!({"type":"result","id":frame["id"],"ok":false,"error":{"code":"request_gone","message":"gone"}})).await;
     view_until(&ib, "the result handled", |v| v.cards.iter().any(|c| c.key == "m1/a1" && !c.busy)).await;
-    assert_ne!(notice_text(&ib).as_deref(), Some(NOTICE_ANSWERED_BY_ANOTHER));
+    assert_eq!(notice_text(&ib).as_deref(), Some("Answered in the terminal"));
 }
