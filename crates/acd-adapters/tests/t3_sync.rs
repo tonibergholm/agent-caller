@@ -1980,3 +1980,22 @@ async fn agents_get_a_t3_thread_link_from_the_environment_id() {
     until("ok", || (t3_state(&r) == SourceState::Ok).then_some(())).await;
     assert_eq!(agent(&r, "b").unwrap().open, None, "no environment id, no link");
 }
+
+/// A `server.getConfig` reply that arrives for an earlier connection is
+/// dropped: a reconnected T3 never inherits the old environment's link.
+#[tokio::test]
+async fn a_late_environment_reply_from_an_old_connection_is_ignored() {
+    let fake = FakeT3::start().await;
+    fake.put_thread(root("a", "running"));
+    let r = rig(fake).await;
+    until("a", || agent(&r, "a")).await;
+    r.fake.drop_connections();
+    until("reconnected", || (r.fake.connections() >= 2).then_some(())).await;
+    until("a live again", || (agent(&r, "a")?.state == AgentState::Working).then_some(())).await;
+    // Connection 1 answered late; connection 2 is current.
+    r.shared.mailbox.environment(1, "old-env".into());
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(agent(&r, "a").unwrap().open, None, "a reply for an earlier connection");
+    r.shared.mailbox.environment(2, "new-env".into());
+    until("linked", || agent(&r, "a")?.open).await;
+}

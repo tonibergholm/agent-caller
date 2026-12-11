@@ -84,7 +84,9 @@ struct MailboxInner {
     answered: HashSet<(String, String)>,
     ended: Vec<(String, ResolvedBy)>,
     degraded: Option<&'static str>,
-    environment: Option<String>,
+    /// `(connection generation, id)`: a reply from an earlier connection
+    /// is dropped, not applied to the next one.
+    environment: Option<(u64, String)>,
 }
 
 impl Mailbox {
@@ -113,9 +115,9 @@ impl Mailbox {
         self.notify.notify_one();
     }
 
-    /// T3's environment id, from `server.getConfig` on this connection.
-    pub fn environment(&self, id: String) {
-        self.inner.lock().expect("mailbox").environment = Some(id);
+    /// T3's environment id, from `server.getConfig` on connection `generation`.
+    pub fn environment(&self, generation: u64, id: String) {
+        self.inner.lock().expect("mailbox").environment = Some((generation, id));
         self.notify.notify_one();
     }
 
@@ -134,7 +136,7 @@ impl Mailbox {
         (inner.answered.drain().collect(), inner.degraded.take())
     }
 
-    fn take_environment(&self) -> Option<String> {
+    fn take_environment(&self) -> Option<(u64, String)> {
         self.inner.lock().expect("mailbox").environment.take()
     }
 
@@ -439,6 +441,9 @@ struct Reconciler {
     pending_ends: DeferredEnds,
     /// T3's environment id (`server.getConfig`), for agents' open links.
     environment_id: Option<String>,
+    /// Counts connections, so a late `server.getConfig` reply is matched to
+    /// the connection that asked.
+    conn_generation: u64,
 }
 
 fn unreadable_detail(v: &Value) -> Value {
@@ -473,6 +478,7 @@ impl Reconciler {
             peak_discovery: 0,
             pending_ends: DeferredEnds::default(),
             environment_id: None,
+            conn_generation: 0,
         }
     }
 
@@ -527,6 +533,7 @@ impl Reconciler {
         self.shell_synced = false;
         // Another T3 may answer on this URL now: links wait for its id.
         self.environment_id = None;
+        self.conn_generation += 1;
         let mut payload = json!({"requestCompletionMarker": true});
         if let Some(c) = self.shell_cursor {
             payload["afterSequence"] = json!(c);
@@ -540,11 +547,12 @@ impl Reconciler {
         }
         // Best effort: without the environment id, agents just have no link.
         let (config_conn, config_shared, deadline) = (conn.clone(), self.shared.clone(), Instant::now() + self.timing.sync_timeout);
+        let generation = self.conn_generation;
         tokio::spawn(async move {
             if let Ok(config) = config_conn.call(wire::GET_CONFIG, &json!({}), deadline).await
                 && let Some(id) = wire::environment_id(&config)
             {
-                config_shared.mailbox.environment(id);
+                config_shared.mailbox.environment(generation, id);
             }
         });
         let shared = self.shared.clone();
@@ -602,7 +610,8 @@ impl Reconciler {
     }
 
     fn drain_mailbox(&mut self) {
-        if let Some(id) = self.shared.mailbox.take_environment()
+        if let Some((generation, id)) = self.shared.mailbox.take_environment()
+            && generation == self.conn_generation
             && self.environment_id.as_deref() != Some(id.as_str())
         {
             self.environment_id = Some(id);
