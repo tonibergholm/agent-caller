@@ -2693,3 +2693,84 @@ fn the_secret_status_is_json_but_not_in_the_mac_bindings() {
     };
     assert_eq!(serde_json::to_value(&view).unwrap()["secret"], "ok");
 }
+
+fn notice_text(ib: &Inbox) -> Option<String> {
+    ib.view().borrow().cards.iter().find(|c| c.key == "m1/a1").and_then(|c| c.notice.as_ref()).map(|n| n.text.clone())
+}
+
+async fn notice_until(ib: &Inbox, text: &str) {
+    view_until(ib, text, |v| {
+        v.cards.iter().any(|c| c.key == "m1/a1" && c.notice.as_ref().is_some_and(|n| n.text == text))
+    })
+    .await;
+}
+
+fn resolved_by_inbox() -> Value {
+    serde_json::json!({"type":"request.resolved","epoch":"e1","seq":2,"request_id":ANSWER_REQ,"agent_id":"a1","by":"inbox","option_id":"allow"})
+}
+
+/// `by: inbox` can beat this inbox's result. The result decides whose
+/// answer it was: delivered is this inbox's, a lost claim is another's.
+#[tokio::test]
+async fn a_confirmation_before_the_result_waits_for_it() {
+    for (result, expect) in [
+        (serde_json::json!({"ok":true,"outcome":"delivered"}), NOTICE_CONFIRMED),
+        (serde_json::json!({"ok":false,"error":{"code":"request_busy","message":"busy"}}), NOTICE_ANSWERED_BY_ANOTHER),
+    ] {
+        let (f, c, ib) = setup().await;
+        ib.pick("m1/a1", ANSWER_REQ, "allow", 1).unwrap();
+        ib.expire_countdowns_for_test();
+        let frame = answer_frame(&f).await;
+        c.send(resolved_by_inbox()).await;
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(notice_text(&ib), None, "no guess before the result");
+        let mut r = result.clone();
+        r["type"] = "result".into();
+        r["id"] = frame["id"].clone();
+        c.send(r).await;
+        notice_until(&ib, expect).await;
+    }
+}
+
+/// One answer per card at a time: a second pick while the first is in flight
+/// is refused, so two commands never share the record of what was sent.
+#[tokio::test]
+async fn a_second_answer_while_the_first_is_in_flight_is_refused() {
+    let (f, _c, ib) = setup().await;
+    ib.pick("m1/a1", ANSWER_REQ, "allow", 1).unwrap();
+    ib.expire_countdowns_for_test();
+    answer_frame(&f).await;
+    assert!(matches!(ib.pick("m1/a1", ANSWER_REQ, "deny", 1), Err(PickError::AlreadyCounting)));
+}
+
+/// A lost result never claims the confirmation either way, in either order.
+#[tokio::test]
+async fn a_lost_result_reads_not_confirmed_in_either_order() {
+    for resolution_first in [true, false] {
+        let timing = acd_client::Timing { stale_inflight: Duration::ZERO, ..held() };
+        let (f, c, ib) = setup_with(timing).await;
+        let mut rx = ib.action_outcomes();
+        let id = ib.pick("m1/a1", ANSWER_REQ, "allow", 1).unwrap();
+        ib.expire_countdowns_for_test();
+        answer_frame(&f).await;
+        if resolution_first {
+            c.send(resolved_by_inbox()).await;
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        // Same epoch, but the command is too old to resend: Uncertain.
+        c.close(1001).await;
+        let c2 = f.next_connection().await;
+        loop {
+            match next_outcome(&mut rx, &id).await {
+                ActionOutcome::Uncertain => break,
+                ActionOutcome::Fired => continue,
+                o => panic!("{o:?}"),
+            }
+        }
+        if !resolution_first {
+            c2.send(serde_json::json!({"type":"snapshot","epoch":"e1","seq":1,"agents":[pending_agent()]})).await;
+            c2.send(resolved_by_inbox()).await;
+        }
+        notice_until(&ib, NOTICE_NOT_CONFIRMED).await;
+    }
+}

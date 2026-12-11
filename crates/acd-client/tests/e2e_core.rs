@@ -392,14 +392,8 @@ async fn the_answering_inbox_sees_confirmed_and_another_inbox_sees_answered_else
     }
     mine.pick("m1/a1", &request_id, "allow", 1).unwrap();
     wait_view(&other, "claimed", |v| card(v, "m1/a1").is_some_and(|c| c.busy)).await;
-    // The same option from the other inbox loses the claim: it must not
-    // read the confirmation of this inbox's answer as its own.
-    wait_view(&other, "answering", |v| {
-        card(v, "m1/a1").is_some_and(|c| c.agent.pending.as_ref().is_some_and(|p| p.status == RequestStatus::Answering))
-    })
-    .await;
-    let _ = other.pick("m1/a1", &request_id, "allow", 1);
-    tokio::time::sleep(Duration::from_millis(400)).await;
+    // A losing claim racing the resolution is covered against a scripted peer
+    // in tests/inbox.rs (a_confirmation_before_the_result_waits_for_it).
     fake.open_gate();
     wait_until("adapter delivery", || d.fake.delivered().len() == 1).await;
     for i in [&mine, &other] {

@@ -288,9 +288,21 @@ mod tests {
 enum Sent {
     InFlight,
     Delivered,
+    /// The result was lost: whose answer `by: inbox` confirmed is unknown.
+    Uncertain,
     /// Resolved `by: inbox` before the command's result arrived: the notice
     /// for this card waits for that result.
     ResolvedFirst { card_key: String },
+}
+
+/// Whether this inbox's answer was delivered: `None` when its result was
+/// lost, so nobody can say whose answer the source confirmed.
+fn sent_delivered(s: &Sent) -> Option<bool> {
+    match s {
+        Sent::Delivered => Some(true),
+        Sent::Uncertain => None,
+        Sent::InFlight | Sent::ResolvedFirst { .. } => Some(false),
+    }
 }
 
 struct Inner {
@@ -1101,20 +1113,24 @@ impl Inbox {
                 }
                 let mut inner = ib.inner.lock().unwrap();
                 inner.busy.remove(&action.card_key);
-                let delivered = matches!(out, Some(Outcome::Delivered));
-                let early = match sent.as_ref().and_then(|k| inner.sent.remove(k)) {
-                    Some(Sent::ResolvedFirst { card_key }) => Some(card_key),
-                    Some(_) if delivered => {
-                        inner.sent.insert(sent.clone().unwrap(), Sent::Delivered);
+                let now_known = match out {
+                    Some(Outcome::Delivered) => Some(Sent::Delivered),
+                    Some(Outcome::Uncertain) => Some(Sent::Uncertain),
+                    _ => None,
+                };
+                let early = match (sent.as_ref().and_then(|k| inner.sent.remove(k)), now_known) {
+                    (Some(Sent::ResolvedFirst { card_key }), s) => Some((card_key, s)),
+                    (Some(_), Some(s)) => {
+                        inner.sent.insert(sent.clone().unwrap(), s);
                         None
                     }
                     _ => None,
                 };
-                if let Some(card_key) = early {
+                if let Some((card_key, s)) = early {
                     // The resolution came first; this result says whose it was.
                     inner.notices.insert(
                         card_key,
-                        (view::inbox_answer_notice(delivered), Instant::now() + ib.opts.timing.notice_ttl),
+                        (view::inbox_answer_notice(s.as_ref().map_or(Some(false), sent_delivered)), Instant::now() + ib.opts.timing.notice_ttl),
                     );
                 } else if let Some(out) = out
                     && let Some(n) = view::notice_for_outcome(&out)
@@ -1211,9 +1227,8 @@ impl Inbox {
                         inner.sent.insert(k, Sent::ResolvedFirst { card_key: card_key.clone() });
                         None
                     }
-                    (acd_protocol::ResolvedBy::Inbox, s) => {
-                        Some(view::inbox_answer_notice(matches!(s, Some(Sent::Delivered))))
-                    }
+                    (acd_protocol::ResolvedBy::Inbox, Some(s)) => Some(view::inbox_answer_notice(sent_delivered(&s))),
+                    (acd_protocol::ResolvedBy::Inbox, None) => Some(view::inbox_answer_notice(Some(false))),
                     _ => view::resolution_notice(by, reason, message.as_deref()),
                 };
                 if let Some(n) = n {
@@ -1319,6 +1334,10 @@ impl Inbox {
             },
         };
         let _ = entry;
+        // One answer at a time: the first is still in flight.
+        if inner.busy.contains(card_key) {
+            return Err(PickError::AlreadyCounting);
+        }
         inner.actions.add(a)?;
         drop(inner);
         self.wake();
@@ -1358,6 +1377,9 @@ impl Inbox {
         if !req.is_answerable() || !req.free_text || req.status != acd_protocol::RequestStatus::Open
         {
             return Err(PickError::NotAnswerable);
+        }
+        if inner.busy.contains(card_key) {
+            return Err(PickError::AlreadyCounting);
         }
         let now = Instant::now();
         let id = uuid::Uuid::new_v4().to_string();
