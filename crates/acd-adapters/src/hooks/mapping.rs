@@ -115,7 +115,10 @@ fn detail_checked(tool: Option<&str>, input: &Value, limit: usize) -> (String, b
 /// detail is cut or the directory cannot be shown whole: evidence matches
 /// what is approved, or it does not appear.
 fn command_evidence(p: &Payload, cut: bool) -> Vec<RequestEvidence> {
-    if cut || p.tool_name.as_deref() != Some("Bash") {
+    // A call that names its own directory (Codex `workdir`) may not run in
+    // the hook's cwd: no evidence rather than the wrong directory.
+    let own_dir = ["workdir", "cwd"].iter().any(|k| p.tool_input.get(*k).is_some());
+    if cut || own_dir || p.tool_name.as_deref() != Some("Bash") {
         return vec![];
     }
     match (command_of(&p.tool_input), p.cwd.as_deref()) {
@@ -591,6 +594,11 @@ mod tests {
         let mut edit = payload("claude/payload-PermissionRequest-Bash.json");
         edit.tool_name = Some("Edit".into());
         assert_eq!(claude_permission("a", k(), None, &edit).evidence, vec![]);
+        let mut own = payload("codex/payload-PermissionRequest-Bash.json");
+        own.tool_input["workdir"] = "/elsewhere".into();
+        let o = codex_permission("a", k(), None, &own, false);
+        assert_eq!(o.evidence, vec![], "the call names its own directory");
+        assert!(o.detail.contains("\"workdir\": \"/elsewhere\""), "{}", o.detail);
     }
     #[test]
     fn allow_always_shows_the_exact_rule_it_will_write() {

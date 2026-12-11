@@ -611,7 +611,8 @@ place of the detail, and drops evidence that disagrees with it.
   for this request (the hook payload's `cwd`), sent only when it can be
   shown as is.
   Sources today: Claude and Codex `PermissionRequest` hooks for `Bash`,
-  when the command is shown whole. Not sent for a cut (read-only) command,
+  when the command is shown whole and the call names no directory of its
+  own (`workdir` or `cwd` in the tool input). Not sent for a cut (read-only) command,
   for herdr screen requests, or for T3 and external requests.
 - Evidence counts toward the request's 40 KiB budget and its `revision`.
   When a request would not fit, its evidence is dropped first.
