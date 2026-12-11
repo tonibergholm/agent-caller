@@ -2764,3 +2764,30 @@ async fn a_lost_result_is_still_confirmed_by_the_daemon() {
     c2.send(resolved_by_inbox(Some(&frame["id"]))).await;
     notice_until(&ib, NOTICE_CONFIRMED).await;
 }
+
+/// A request the source lost while this inbox's answer was in flight keeps
+/// "Check the terminal"; the late `request_gone` does not claim it was
+/// answered elsewhere. A `request_gone` for a request still pending here
+/// still says so.
+#[tokio::test]
+async fn a_late_refusal_keeps_the_resolution_notice() {
+    let (f, c, ib) = setup().await;
+    ib.pick("m1/a1", ANSWER_REQ, "allow", 1).unwrap();
+    ib.expire_countdowns_for_test();
+    let frame = answer_frame(&f).await;
+    c.send(serde_json::json!({"type":"request.resolved","epoch":"e1","seq":2,"request_id":ANSWER_REQ,"agent_id":"a1","by":"lost"})).await;
+    let mut gone = pending_agent();
+    gone["pending"] = Value::Null;
+    c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":3,"agent":gone})).await;
+    notice_until(&ib, NOTICE_CHECK_TERMINAL).await;
+    c.send(serde_json::json!({"type":"result","id":frame["id"],"ok":false,"error":{"code":"request_gone","message":"gone"}})).await;
+    view_until(&ib, "the result handled", |v| v.cards.iter().any(|c| c.key == "m1/a1" && !c.busy)).await;
+    assert_eq!(notice_text(&ib).as_deref(), Some(NOTICE_CHECK_TERMINAL));
+
+    let (f, c, ib) = setup().await;
+    ib.pick("m1/a1", ANSWER_REQ, "allow", 1).unwrap();
+    ib.expire_countdowns_for_test();
+    let frame = answer_frame(&f).await;
+    c.send(serde_json::json!({"type":"result","id":frame["id"],"ok":false,"error":{"code":"request_gone","message":"gone"}})).await;
+    notice_until(&ib, NOTICE_ANSWERED_ELSEWHERE).await;
+}

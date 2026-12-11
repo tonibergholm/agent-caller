@@ -1,7 +1,7 @@
 use crate::{
     Timing,
     actions::{Action, ActionKind, ActionOwner, Actions, Semantics, TextSemantics, check_reason, notice_for},
-    commands::Command,
+    commands::{Command, Outcome},
     conn::{self, MachineHandle, MachineState, now_ms},
     endpoint::{self, Endpoint},
     settings::{EndpointConfig, MachineEntry, MachineSecret, SecretError, SecretErrorKind, SecretStatus, SecretStore, Settings},
@@ -1078,9 +1078,25 @@ impl Inbox {
                 if let Some(out) = &out {
                     ib.emit(&validation_action, ActionOutcome::from_submit(out));
                 }
+                // `request_gone` after the session has applied the request's
+                // resolution: the resolution's notice says what happened
+                // (results and events are applied in arrival order).
+                let request_id = match &validation_action.kind {
+                    ActionKind::Answer(s) => Some(s.request_id.as_str()),
+                    ActionKind::AnswerText(s) => Some(s.request_id.as_str()),
+                    ActionKind::Reply { .. } => None,
+                };
+                let resolved = matches!(out, Some(Outcome::Failed { code: acd_protocol::ErrorCode::RequestGone, .. }))
+                    && request_id.is_some_and(|r| {
+                        let watch = handle.state();
+                        let state = watch.borrow();
+                        let pending = state.session.agents.get(&validation_action.agent_id).and_then(|a| a.pending.as_ref());
+                        pending.is_none_or(|p| p.id != r)
+                    });
                 let mut inner = ib.inner.lock().unwrap();
                 inner.busy.remove(&action.card_key);
-                if let Some(out) = out
+                if !resolved
+                    && let Some(out) = out
                     && let Some(n) = view::notice_for_outcome(&out)
                 {
                     inner.notices.insert(
