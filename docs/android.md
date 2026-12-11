@@ -3,9 +3,11 @@
 A foreground inbox for the agent-caller daemon (`acd`) on Android, reached over
 Tailscale. Roadmap cut-line item, first milestone of
 [the feasibility study](research/2026-11-03-windows-android-feasibility.md)
-(section E, step 3). **Status: builds a debug APK in a sandbox; never run on a
-device or emulator.** Read [What was not verified](#what-was-not-verified)
-before relying on any of it.
+(section E, step 3). **Status: CI builds the debug APK with a real NDK and
+starts it on an API 30 x86_64 emulator, up to its first screen; it also
+reached that screen once on an arm64 tablet. It has not been paired or used
+against a daemon.** Read
+[What was not verified](#what-was-not-verified) before relying on any of it.
 
 Scope: pair a machine by pasting the `acd://` line from `acd pair` (a QR code
 is the same text; this app has no camera, so decode it elsewhere and paste),
@@ -339,13 +341,19 @@ In the sandbox, 2026-11-04:
 
 ## What was not verified
 
-- **Running on a device or an emulator. Nothing here has run on Android.** No
-  emulator: the SDK emulator and system images come from `dl.google.com`
-  (blocked), and the sandbox has no `/dev/kvm`. So not verified: the library
-  loads under bionic (`System.loadLibrary`), the stand-in link matches the real
-  bionic ABI, the activity starts and draws, the Keystore key is created and
-  used, the APK installs on any API level, the 16 KiB alignment is accepted by
-  a 16 KiB-page device.
+- **Running on Android beyond the first screen.** CI's `android-apk` job
+  installs the APK on an API 30 x86_64 emulator. There the `x86_64` library
+  loads under bionic, `Native.init` succeeds, and the activity draws "No
+  machine paired yet." (`emulator-smoke.sh`). The `arm64-v8a` library was
+  checked once by hand (2026-12-11): the same CI APK installed on an arm64
+  tablet with Android 14 (API 34), launched, and drew "No machine paired yet."
+  with no crash or link error in the log. The install needed a tap on the
+  tablet: Android 14 warns that the app was built for an older version
+  (`targetSdk` 28, see the manifest note above). CI cannot repeat that, because
+  GitHub's arm64 Linux runners have no `/dev/kvm` for an emulator. Not
+  verified: other API levels, the Keystore key being created and used, the 16
+  KiB alignment on a 16 KiB-page device, and the sandbox's stand-in link
+  against the real bionic ABI (CI links with the real NDK).
 - The Keystore: `KeystoreCipher` compiles against the API 23 `android.jar` and
   the contract is tested through the JNI with a software double. The real
   `AndroidKeyStore` provider was never called. Key invalidation (for example a
@@ -358,12 +366,11 @@ In the sandbox, 2026-11-04:
   daemon was made from Android code, so the TLS pin check, the handshake and
   answering a live request over the network are untested on this target (the
   same client code is covered by the workspace tests on the host).
-- The real-NDK path of `build-apk.sh` and the `d8` path.
+- The `d8` path of `build-apk.sh` (CI uses `dalvik-exchange`).
 - Keystore calls are off the UI thread now (`MainActivity` runs `Native.init`
   and `Native.view()` on one worker thread and draws the result on the UI
   thread; a refresh already running is not started again). Not measured on a
-  device, and `MainActivity.java` was only checked for syntax in the sandbox
-  (no `android.jar`): it was not compiled against the Android API.
+  device.
 - `model.rs` re-checks `card.live` although the client's `answerable` already
   includes it. Removing that check is not caught by a test; it is kept as an
   intentional redundant guard.
@@ -379,13 +386,8 @@ In the sandbox, 2026-11-04:
 - Owner: install on a phone and check the list in the iOS README's "Checked on
   a real device" section (pair, hold a request, answer allow, answer after a
   relaunch, daemon stopped).
-- CI (not in this PR; `ci.yml` is owned elsewhere). Proposed job on
-  `ubuntu-latest`, which has an NDK at `$ANDROID_NDK_HOME`:
-  `cd apps/android && cargo test --locked && cargo clippy --all-targets --locked -- -D warnings`,
-  then `rustup target add aarch64-linux-android x86_64-linux-android` and
-  `ANDROID_NDK_HOME=$ANDROID_NDK_HOME apps/android/build-apk.sh` with the
-  build tools on `PATH`. The last step would also be the first run of the
-  real-NDK path.
+- CI does not run `jvm-test.sh` (the JNI exports on a host JVM); run it with
+  `just android-test`.
 - A Gradle or Tauri-mobile build once `dl.google.com` is reachable, for a
   current target SDK, Kotlin, AndroidX and proper resources/icon.
 - A QR scanner (CameraX or ML Kit) feeding the same `importPairing`.
