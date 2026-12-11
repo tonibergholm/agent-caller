@@ -510,6 +510,7 @@ mod tests {
             status,
             is_local: false,
             duplicate_of: dup.map(Into::into),
+            source_notes: Vec::new(),
         };
         let view = InboxView {
             machines: vec![
@@ -542,6 +543,7 @@ mod tests {
                 status: MachineStatus::Online,
                 is_local: false,
                 duplicate_of: None,
+                source_notes: Vec::new(),
             }],
             cards: vec![],
             hidden_idle: 0,

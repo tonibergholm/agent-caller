@@ -2,8 +2,8 @@ import { expect, test } from "vitest";
 import { hideLocal } from "./panel";
 import { card, view } from "./fixtures";
 
-const local = { key: "local", name: "This Mac", machine_id: "m1", status: { kind: "online" as const }, is_local: true, duplicate_of: null };
-const dev = { key: "dev", name: "dev-box", machine_id: "m2", status: { kind: "online" as const }, is_local: false, duplicate_of: null };
+const local = { key: "local", name: "This Mac", machine_id: "m1", status: { kind: "online" as const }, is_local: true, duplicate_of: null, source_notes: [] };
+const dev = { key: "dev", name: "dev-box", machine_id: "m2", status: { kind: "online" as const }, is_local: false, duplicate_of: null, source_notes: [] };
 
 test("hideLocal drops the local machine and the cards that belong to it", () => {
   const v = view({

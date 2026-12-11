@@ -11,6 +11,7 @@ dependencies = [
  "acd-securefs",
  "async-trait",
  "axum",
+ "base64 0.23.1",
  "chrono",
  "futures-util",
  "hyper",

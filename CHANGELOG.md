@@ -9,6 +9,13 @@ config and the `acd/1` protocol may change without a major version bump.
 
 ### Added
 
+- A T3 token about to expire no longer fails silently: from a week before,
+  the T3 source reports "the T3 token expires in N days, on <date>" while it
+  still works, and "expired on <date>" once T3 rejects it. acd reads the
+  expiry from its own token file. The Mac panel now shows source notes
+  (degraded sources, and working ones with a message) for reachable
+  machines, as `acd status` does.
+
 - Open in T3: a T3 agent carries `Agent.open` (T3's environment id from
   `server.getConfig` and the thread id), and the Mac card offers "Open in T3"
   (`O`), which opens `t3code://threads/<environment>/<thread>`. The app builds

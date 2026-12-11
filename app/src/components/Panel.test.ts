@@ -224,7 +224,7 @@ test("rejected footer, card-button and countdown-cancel calls are shown", async 
 });
 
 const machine = (key: string, status: InboxView["machines"][number]["status"]) => ({
-  key, name: key, machine_id: key, status, is_local: false, duplicate_of: null,
+  key, name: key, machine_id: key, status, is_local: false, duplicate_of: null, source_notes: [],
 });
 
 test("each machine gets a status dot; a failed one also shows its reason", () => {
@@ -625,7 +625,7 @@ const online = (key: string): MachineView => ({
   machine_id: key,
   status: { kind: "online" },
   is_local: false,
-  duplicate_of: null,
+  duplicate_of: null, source_notes: [],
 });
 
 test("the panel publishes what voice may target, in display order", async () => {
@@ -800,4 +800,17 @@ test("an unrelated click drops the armed option", async () => {
   await userEvent.click(document.querySelector(".card")!);
   expect(screen.queryByRole("button", { name: /tap again/i })).toBeNull();
   expect(api.calls.filter((x) => x[0] === "pick")).toEqual([]);
+});
+
+test("a source note on a reachable machine shows; one on an offline machine waits", async () => {
+  const note = "T3: the T3 token expires in 3 days, on 2027-01-10; issue a new one before then";
+  const v = view({
+    machines: [
+      { ...machine("a", { kind: "online" }), source_notes: [note] },
+      { ...machine("b", { kind: "offline", since_ms: 0, error: "refused" }), source_notes: ["T3: stale"] },
+    ],
+  });
+  const { container } = render(Panel, { view: v, api: fakeApi() });
+  const notes = [...container.querySelectorAll(".machine-note")].map((n) => n.textContent?.trim());
+  expect(notes).toEqual([`a: ${note}`]);
 });

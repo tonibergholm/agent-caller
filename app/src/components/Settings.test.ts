@@ -163,13 +163,13 @@ test("only one machine is pending remove confirmation", async () => {
 
 test("Retry is hidden for an online machine and shown otherwise", async () => {
   const api = fakeApi({ machines: [{ ...devbox(), key: "m1" }] });
-  api.getView = async () => view({ machines: [{ key: "m1", name: "devbox", machine_id: "x", status: { kind: "online" }, is_local: false, duplicate_of: null }] });
+  api.getView = async () => view({ machines: [{ key: "m1", name: "devbox", machine_id: "x", status: { kind: "online" }, is_local: false, duplicate_of: null, source_notes: [] }] });
   const { unmount } = render(Settings, { api });
   await screen.findByText("online");
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   unmount();
   const api2 = fakeApi({ machines: [devbox()] });
-  api2.getView = async () => view({ machines: [{ key: "m1", name: "devbox", machine_id: "x", status: { kind: "offline", since_ms: 0, error: "refused" }, is_local: false, duplicate_of: null }] });
+  api2.getView = async () => view({ machines: [{ key: "m1", name: "devbox", machine_id: "x", status: { kind: "offline", since_ms: 0, error: "refused" }, is_local: false, duplicate_of: null, source_notes: [] }] });
   render(Settings, { api: api2 });
   await screen.findByText("offline: refused");
   expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
@@ -204,7 +204,7 @@ test("machine status text comes from the view", async () => {
   api.getView = async () =>
     view({
       machines: [
-        { key: "m1", name: "devbox", machine_id: null, status: { kind: "auth_failed", message: "bad token" }, is_local: false, duplicate_of: null },
+        { key: "m1", name: "devbox", machine_id: null, status: { kind: "auth_failed", message: "bad token" }, is_local: false, duplicate_of: null, source_notes: [] },
       ],
     });
   render(Settings, { api });
@@ -310,7 +310,7 @@ test("a changed machine set in a pushed view refreshes the list", async () => {
   render(Settings, { api });
   await new Promise((r) => setTimeout(r, 0));
   list = [devbox()];
-  push(view({ machines: [{ key: "m1", name: "devbox", machine_id: null, status: { kind: "online" }, is_local: false, duplicate_of: null }] }));
+  push(view({ machines: [{ key: "m1", name: "devbox", machine_id: null, status: { kind: "online" }, is_local: false, duplicate_of: null, source_notes: [] }] }));
   expect(await screen.findByText("devbox.ts.net:47800")).toBeTruthy();
 });
 

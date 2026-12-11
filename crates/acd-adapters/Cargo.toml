@@ -9,6 +9,7 @@ testing = ["dep:tempfile"]
 
 [dependencies]
 acd-core.workspace = true
+base64.workspace = true
 acd-securefs.workspace = true
 acd-protocol.workspace = true
 async-trait.workspace = true

@@ -46,6 +46,24 @@ pub struct MachineView {
     pub status: MachineStatus,
     pub is_local: bool,
     pub duplicate_of: Option<String>,
+    /// One line per source that is degraded or reports something while it
+    /// works (`T3: the T3 token expires in 3 days, ...`). Unconfigured and
+    /// disabled sources say nothing here.
+    pub source_notes: Vec<String>,
+}
+
+/// The `source_notes` of a machine.
+pub fn source_notes(machine: Option<&acd_protocol::Machine>) -> Vec<String> {
+    use acd_protocol::SourceState::*;
+    let Some(m) = machine else { return Vec::new() };
+    [("hooks", &m.sources.hooks), ("herdr", &m.sources.herdr), ("T3", &m.sources.t3)]
+        .into_iter()
+        .filter_map(|(name, s)| match (s.state, s.message.as_deref()) {
+            (Degraded, m) => Some(format!("{name}: {}", m.unwrap_or("degraded"))),
+            (Ok, Some(m)) => Some(format!("{name}: {m}")),
+            _ => None,
+        })
+        .collect()
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -405,6 +423,7 @@ pub fn build_view(input: &ViewInput<'_>) -> InboxView {
                 },
                 is_local: entry.endpoint == EndpointConfig::Local,
                 duplicate_of: None,
+                source_notes: Vec::new(),
             });
             continue;
         };
@@ -422,6 +441,7 @@ pub fn build_view(input: &ViewInput<'_>) -> InboxView {
             status: state.status.clone(),
             is_local: entry.endpoint == EndpointConfig::Local,
             duplicate_of: duplicate_of.clone(),
+            source_notes: source_notes(state.session.machine.as_ref()),
         });
         if duplicate_of.is_some() {
             continue;
@@ -1135,6 +1155,28 @@ mod tests {
             NOTICE_NOT_CONFIRMED,
             "a blank message falls back to the generic notice"
         );
+    }
+
+    #[test]
+    fn source_notes_are_degraded_sources_and_working_ones_with_news() {
+        use acd_protocol::{SourceState::*, SourceStatus};
+        let st = |state, message: Option<&str>| SourceStatus { state, message: message.map(Into::into) };
+        let mut m = acd_protocol::Machine {
+            id: "m".into(),
+            name: "m".into(),
+            acd_version: "0".into(),
+            sources: acd_protocol::Sources {
+                hooks: st(Ok, None),
+                herdr: st(Unconfigured, Some("no herdr socket found")),
+                t3: st(Ok, Some("the T3 token expires in 3 days, on 2027-01-10; issue a new one before then")),
+                external: false,
+            },
+        };
+        assert_eq!(source_notes(Some(&m)), vec!["T3: the T3 token expires in 3 days, on 2027-01-10; issue a new one before then"]);
+        m.sources.t3 = st(Degraded, Some("T3 rejected the token"));
+        m.sources.hooks = st(Degraded, None);
+        assert_eq!(source_notes(Some(&m)), vec!["hooks: degraded", "T3: T3 rejected the token"]);
+        assert_eq!(source_notes(None), Vec::<String>::new());
     }
 
     #[test]

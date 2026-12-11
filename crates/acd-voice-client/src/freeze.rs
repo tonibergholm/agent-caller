@@ -171,6 +171,7 @@ mod tests {
             status,
             is_local: false,
             duplicate_of: None,
+            source_notes: Vec::new(),
         };
         let mut s = stamped(vec![question_card()], vec![], HashMap::new());
         s.view.machines = vec![

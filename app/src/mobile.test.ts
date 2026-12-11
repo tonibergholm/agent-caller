@@ -37,7 +37,7 @@ const localMachine: MachineView = {
   machine_id: "m1",
   status: { kind: "local_unavailable", message: "socket /Users/dev/Library/Application Support/agent-caller/acd.sock" },
   is_local: true,
-  duplicate_of: null,
+  duplicate_of: null, source_notes: [],
 };
 const devMachine: MachineView = {
   key: "dev",
@@ -45,7 +45,7 @@ const devMachine: MachineView = {
   machine_id: "m2",
   status: { kind: "online" },
   is_local: false,
-  duplicate_of: null,
+  duplicate_of: null, source_notes: [],
 };
 
 function workingCard(key: string, over: Partial<CardView> = {}): CardView {
