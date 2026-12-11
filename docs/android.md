@@ -25,6 +25,7 @@ voice. The app is only live while it is on screen.
 | `apps/android/src/jni_glue.rs` | JNI exports (strings in, JSON out, no logging, panics caught) and the Keystore cipher behind `KeyWrap`. |
 | `apps/android/java/` | `MainActivity` (draws the model), `KeystoreCipher` (Android Keystore AES-GCM), `Native` (the JNI declarations). |
 | `apps/android/build-apk.sh` | Debug APK build. |
+| `apps/android/java-check.sh` | Compiles `java/` against a platform `android.jar` (no NDK, dex or signing). CI runs it in the portability job. |
 | `apps/android/tools/` | `sandbox-ndk.sh` and `bionic-symbols.txt`: a stand-in link environment for a machine with no NDK. |
 | `apps/android/jvm-test.sh`, `jvm-test/` | Runs the real JNI exports on a host JVM. |
 
@@ -241,6 +242,7 @@ cargo test -p acd-app-core --locked                      # the store, with a fak
 (cd apps/android && cargo test --locked)                 # view model, bridge, pairing import
 (cd apps/android && cargo clippy --all-targets --locked -- -D warnings)
 ORG_JSON_JAR=/usr/share/java/json-latest.jar just android-test   # also runs the host JNI test
+just android-java-check                                  # MainActivity and friends against android.jar (apt: android-sdk-platform-23)
 ```
 
 - `wrapped.rs`: round trip; the file does not hold the plaintext; a missing

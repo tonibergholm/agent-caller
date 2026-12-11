@@ -68,6 +68,10 @@ jobs:
           targets: x86_64-pc-windows-msvc,aarch64-linux-android
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: scripts/portability-check.sh
+      # The Android shell's Java, against the minSdk platform jar (API 23).
+      # Nothing else compiles it: the APK is not built in CI.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends android-sdk-platform-23
+      - run: apps/android/java-check.sh
 
   app:
     timeout-minutes: 20
