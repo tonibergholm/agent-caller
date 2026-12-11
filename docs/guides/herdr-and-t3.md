@@ -55,10 +55,16 @@ with "no herdr socket found" when none exists; `degraded` with
 1. Issue a token and keep it private:
 
    ```sh
-   (umask 077; t3 auth session issue \
+   (umask 077; t3 auth session issue --token-only --label acd \
      --scope orchestration:read --scope orchestration:operate \
      > ~/.config/acd/t3.token)
    ```
+
+   `--token-only` matters: without it T3 prints a multi-line message, and
+   acd reads that file as `t3.token is not a valid token`. The token expires
+   after 30 days by default (`--ttl` changes that). `t3 auth session list`
+   shows when it expires, without showing the token. acd re-reads the file
+   on every connect, so a new token takes effect without a restart.
 
 2. Set the server address in `~/.config/acd/config.toml`:
 
@@ -84,10 +90,10 @@ Source status messages and what to do:
 | Message | Fix |
 |---|---|
 | `set t3.url in config.toml` | Add `[t3] url`. |
-| `T3 token missing: save t3 auth session issue output to <path> with mode 0600` | Create the token file. |
+| `T3 token missing: save t3 auth session issue --token-only --scope orchestration:read --scope orchestration:operate output to <path> with mode 0600` | Create the token file (step 1). Without the two `--scope` flags T3 issues its full default set, terminal access included. |
 | `t3.token must be mode 0600` | `chmod 600 ~/.config/acd/t3.token`. |
 | `t3.token cannot be read`, `t3.token is not a valid token` | Re-issue the token. |
-| `T3 rejected the token` | Issue a new token with both scopes. |
+| `T3 rejected the token` | The token expired or was revoked. Issue a new one with both scopes (step 1). |
 | `T3 does not speak orchestration protocol 2` | Update T3 or acd. |
 | `cannot reach T3` | Start T3, check the URL and port. |
 | `could not prove the T3 port belongs to this user; token not sent` | The daemon could not show that your own T3 holds the port, so it sent no token. Another user's process may hold it: stop it, or run T3 as your user. If T3 is yours and only slow to start, the next retry connects. |
