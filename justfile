@@ -84,3 +84,8 @@ android-apk:
 # glue on a host JVM. ORG_JSON_JAR is an org.json jar.
 android-test:
     cd apps/android && cargo test --locked && ./jvm-test.sh
+
+# Compiles the Android Java against a platform android.jar (CI does this in
+# the portability job). Needs a JDK and android-sdk-platform-23 or ANDROID_JAR.
+android-java-check:
+    apps/android/java-check.sh

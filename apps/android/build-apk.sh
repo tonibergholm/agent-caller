@@ -73,7 +73,7 @@ for abi in $abis; do
 done
 
 # ---- Java -> dex ----
-javac -source 8 -target 8 -Xlint:-options -bootclasspath "$jar" -d "$build/classes" \
+javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$jar" -d "$build/classes" \
   $(find java -name '*.java')
 if command -v d8 >/dev/null 2>&1; then
   d8 --min-api $api --lib "$jar" --output "$stage" $(find "$build/classes" -name '*.class')
