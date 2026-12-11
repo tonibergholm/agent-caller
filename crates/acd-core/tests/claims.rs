@@ -224,6 +224,7 @@ fn release_returns_to_open() {
 fn inbox_end_after_claim_carries_the_claimed_option() {
     let (mut r, id) = setup(perm("k"));
     r.claim(&id, Answer::Option("allow".into()), None).unwrap();
+    r.note_claim(&id, "cmd-1");
     let ch = r.apply(Observation::RequestEnded {
         agent_id: "a1".into(),
         key: CorrelationKey("k".into()),
@@ -236,6 +237,7 @@ fn inbox_end_after_claim_carries_the_claimed_option() {
         option_id: Some("allow".into()),
         reason: None,
         message: None,
+        answer_id: Some("cmd-1".into()),
     }));
 }
 
@@ -243,11 +245,13 @@ fn inbox_end_after_claim_carries_the_claimed_option() {
 fn terminal_end_after_claim_stays_terminal() {
     let (mut r, id) = setup(perm("k"));
     r.claim(&id, Answer::Option("allow".into()), None).unwrap();
+    r.note_claim(&id, "cmd-1");
     let ch = r.apply(Observation::RequestEnded {
         agent_id: "a1".into(),
         key: CorrelationKey("k".into()),
         by: ResolvedBy::Terminal,
     });
+    // The claim still names its command: the client then knows its own answer lost.
     assert!(ch.contains(&Change::RequestResolved {
         request_id: id.clone(),
         agent_id: "a1".into(),
@@ -255,6 +259,7 @@ fn terminal_end_after_claim_stays_terminal() {
         option_id: None,
         reason: None,
         message: None,
+        answer_id: Some("cmd-1".into()),
     }));
 }
 
@@ -383,6 +388,7 @@ fn claim_of_resolved_request_is_gone() {
 fn release_clears_the_claim() {
     let (mut r, id) = setup(perm("k"));
     r.claim(&id, Answer::Option("allow".into()), None).unwrap();
+    r.note_claim(&id, "cmd-1");
     r.release(&id);
     let ch = r.apply(Observation::RequestEnded {
         agent_id: "a1".into(),
@@ -396,5 +402,6 @@ fn release_clears_the_claim() {
         option_id: None,
         reason: None,
         message: None,
+        answer_id: None,
     }));
 }

@@ -196,6 +196,8 @@ pub enum Change {
         option_id: Option<String>,
         reason: Option<ResolveReason>,
         message: Option<String>,
+        /// The command that held the claim when the request resolved.
+        answer_id: Option<String>,
     },
     MachineUpdated(Machine),
 }
@@ -211,6 +213,8 @@ struct ReqEntry {
     key: CorrelationKey,
     ready: bool,
     claimed: Option<Answer>,
+    /// The `id` of the `request.answer` that holds `claimed`.
+    claimed_by: Option<String>,
 }
 
 #[derive(Default)]
@@ -456,6 +460,7 @@ impl Registry {
             (ResolvedBy::Inbox, Some(Answer::Option(o))) => Some(o.clone()),
             _ => None,
         };
+        let answer_id = e.claimed.as_ref().and(e.claimed_by.clone());
         let mut unique = Vec::new();
         for (id, k) in self.keys.iter_mut() {
             if k.open_request.as_deref() == Some(request_id) {
@@ -475,6 +480,7 @@ impl Registry {
             option_id,
             reason,
             message,
+            answer_id,
         }];
         if let Some(a) = self.agents.get_mut(&e.req.agent_id)
             && a.pending.as_ref().map(|p| p.id.as_str()) == Some(request_id)
@@ -775,6 +781,7 @@ impl Registry {
                 key: o.key,
                 ready: o.ready,
                 claimed: None,
+                claimed_by: None,
             },
         );
         let a = self
@@ -919,7 +926,18 @@ impl Registry {
         }
         e.req.status = RequestStatus::Open;
         e.claimed = None;
+        e.claimed_by = None;
         self.sync_pending(request_id).into_iter().collect()
+    }
+
+    /// Records which `request.answer` holds the claim on `request_id`, so its
+    /// resolution can name it (`request.resolved.answer_id`).
+    pub fn note_claim(&mut self, request_id: &str, command_id: &str) {
+        if let Some(e) = self.requests.get_mut(request_id)
+            && e.claimed.is_some()
+        {
+            e.claimed_by = Some(command_id.to_owned());
+        }
     }
 
     /// `incarnation` is the one the client last saw. An agent that has one
@@ -987,6 +1005,7 @@ mod tests {
                 key: CorrelationKey("key".into()),
                 ready: true,
                 claimed: None,
+                claimed_by: None,
             },
         );
 

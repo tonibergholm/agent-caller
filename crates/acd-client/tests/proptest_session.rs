@@ -437,6 +437,7 @@ fn answerable_then_resolved() -> (World, acd_protocol::Request, Vec<acd_client::
         option_id: None,
         reason: None,
         message: None,
+        answer_id: None,
     };
     assert!(matches!(w.session.apply(&resolved), Applied::Resolved { .. }));
     let cards = w.view_cards();

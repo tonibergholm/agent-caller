@@ -194,7 +194,7 @@ agent.updated    {epoch, seq, agent}
 agent.removed    {epoch, seq, agent_id}
 request.opened   {epoch, seq, request}
 request.resolved {epoch, seq, request_id, agent_id,
-                  by: "inbox"|"terminal"|"agent"|"superseded"|"uncertain"|"lost", option_id?, reason?, message?}   // option_id is absent/null for a text answer
+                  by: "inbox"|"terminal"|"agent"|"superseded"|"uncertain"|"lost", option_id?, reason?, message?, answer_id?}   // option_id is absent/null for a text answer
 machine.updated  {epoch, seq, machine}
 result           {id, ok: true, outcome?, push?} | {id, ok: false, error: {code, message}}
 pong             {id}
@@ -543,17 +543,18 @@ enough. The evidence per answer path:
   [`herdr/keys.rs`](../acd-adapters/src/herdr/keys.rs).
 - **`t3`.** The T3 command is acknowledged and the thread's request
   disappears from its projection.
-- **What a client shows.** `request.resolved {by: "inbox"}` says the source
-  confirmed an inbox answer, not which client sent it. Only one claim can
-  deliver, so a client reads it as "confirmed" when its own `request.answer`
-  for that request returned `delivered`, or is still in flight (a result
-  that then says the claim was lost turns it into "answered from another
-  inbox"). A client that sent nothing reads "answered from another inbox";
-  one whose result was lost reads "not confirmed". The record is in memory:
-  after a client restart, its own confirmed answer reads as another's. While
+- **Whose answer.** When a request that held a claim resolves (any `by`),
+  `request.resolved` carries `answer_id`: the `id` of the `request.answer`
+  whose claim it was. A released claim (nothing delivered) leaves no
+  `answer_id`. Command ids are client-generated UUIDs and are shown to
+  every client of the daemon; they carry no authority (idempotency is
+  scoped by `client.id`). A daemon that predates the field never sends it.
+- **What a client shows.** `by: "inbox"` with an `answer_id` the client
+  sent reads "confirmed"; with another id, "answered from another inbox";
+  without one (an older daemon), nothing about whose answer it was. While
   the request is `answering`, a client shows the answer as sent and waiting
-  for confirmation, never as confirmed. `by: "uncertain"` reads "not
-  confirmed".
+  for confirmation, never as confirmed. `by: "uncertain"`, and a client's
+  own lost result, read "not confirmed".
 - **`external`.** The producer acknowledges the answer it fetched (§8).
   `applied` resolves `by: "inbox"`; `rejected` resolves `by: "agent"` with
   reason `rejected`; `failed`, an unacknowledged answer past its deadline

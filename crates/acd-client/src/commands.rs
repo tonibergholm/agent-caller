@@ -113,9 +113,16 @@ pub(crate) struct Inflight {
     pub reply: oneshot::Sender<Outcome>,
 }
 
+/// How many recent answer ids a machine remembers to recognise its own
+/// answer in `request.resolved.answer_id`.
+const OWN_ANSWERS: usize = 256;
+
 #[derive(Default)]
 pub(crate) struct Commands {
     items: HashMap<String, Inflight>,
+    /// The ids of this client's recent `request.answer` commands, kept after
+    /// their result: the resolution can come much later.
+    answers: std::collections::VecDeque<String>,
 }
 
 impl Commands {
@@ -132,6 +139,12 @@ impl Commands {
             return None;
         }
         let id = uuid::Uuid::new_v4().to_string();
+        if matches!(cmd, Command::Answer { .. } | Command::AnswerText { .. }) {
+            if self.answers.len() == OWN_ANSWERS {
+                self.answers.pop_front();
+            }
+            self.answers.push_back(id.clone());
+        }
         let mut msg = message(&cmd, id.clone());
         if !caps.iter().any(|cap| cap == "answer.revision")
             && let ClientMessage::RequestAnswer { revision, .. } = &mut msg
@@ -151,6 +164,11 @@ impl Commands {
             },
         );
         Some(msg)
+    }
+
+    /// Whether `answer_id` names one of this client's answers.
+    pub fn answered(&self, answer_id: &str) -> bool {
+        self.answers.iter().any(|a| a == answer_id)
     }
 
     pub fn on_result(&mut self, r: &CommandResult, now: Instant, t: &crate::Timing) {

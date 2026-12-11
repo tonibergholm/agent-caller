@@ -769,6 +769,13 @@
         "agent_id": {
           "type": "string"
         },
+        "answer_id": {
+          "description": "The `id` of the `request.answer` whose claim the request held when\nit resolved; absent when nothing was claimed, and from older\ndaemons. A client compares it with its own command ids.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "by": {
           "$ref": "#/$defs/ResolvedBy"
         },

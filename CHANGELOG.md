@@ -21,7 +21,9 @@ config and the `acd/1` protocol may change without a major version bump.
   request is answering, "Answer confirmed" on the inbox whose answer the
   source confirmed, "Answered from another inbox" on the others, and "Not
   confirmed. Check the terminal." when the resolution or this inbox's own
-  result is uncertain. An inbox takes one answer per card at a time.
+  result is uncertain. The daemon names the confirmed answer
+  (`request.resolved.answer_id`, additive); clients compare it with their own
+  command ids instead of inferring it.
 
 - Android, foreground inbox over Tailscale (`apps/android`, `docs/android.md`):
   pair by pasting the `acd pair` line, list the cards, answer with the same
