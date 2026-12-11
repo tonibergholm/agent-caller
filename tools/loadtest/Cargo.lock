@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "acd-client"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "acd-protocol",
  "acd-securefs",
@@ -27,7 +27,7 @@ dependencies = [
 
 [[package]]
 name = "acd-core"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "acd-protocol",
  "async-trait",
@@ -66,7 +66,7 @@ dependencies = [
 
 [[package]]
 name = "acd-protocol"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -80,7 +80,7 @@ dependencies = [
 
 [[package]]
 name = "acd-securefs"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
@@ -670,9 +670,9 @@ checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
 name = "libc"
-version = "0.2.190"
+version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce5d3ddc6d3fa000eb1536d85e147bfe31aacaba692ed6a876f95cb7c855be78"
+checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 
 [[package]]
 name = "lock_api"
