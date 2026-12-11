@@ -1220,9 +1220,10 @@ Evidence: gate 3, a live check on T3 `v0.0.46-nightly.20261008.2801`
   `t3.token` on every connect. T3 also offers a 5-minute ticket from
   `POST /api/auth/websocket-ticket`; acd does not need it.
 - The token comes from
-  `t3 auth session issue --scope orchestration:read --scope orchestration:operate`
-  (30 days by default). Write it with a private umask, for example
-  `(umask 077; t3 auth session issue … > ~/.config/acd/t3.token)`.
+  `t3 auth session issue --token-only --scope orchestration:read --scope orchestration:operate`
+  (30 days by default; without `--token-only` T3 prints a multi-line
+  message, which acd rejects). Write it with a private umask, for example
+  `(umask 077; t3 auth session issue --token-only … > ~/.config/acd/t3.token)`.
 - `t3.url` must point at loopback or a Tailscale address, because the token
   travels over plain `ws://`.
 

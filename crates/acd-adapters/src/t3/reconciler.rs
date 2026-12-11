@@ -275,7 +275,7 @@ fn read_token(path: &Path) -> Result<String, String> {
     use std::os::unix::fs::PermissionsExt;
     let missing = || {
         format!(
-            "T3 token missing: save `t3 auth session issue` output to {} with mode 0600",
+            "T3 token missing: save `t3 auth session issue --token-only` output to {} with mode 0600",
             path.display()
         )
     };
@@ -1757,6 +1757,24 @@ fn unknown_obs(thread_id: &str, last: Option<&AgentObs>) -> AgentObs {
 mod tests {
     use super::*;
     use std::sync::{Arc, Mutex as StdMutex};
+
+    /// The setup docs say `--token-only`: T3's default output is several
+    /// lines (its CLI's `formatIssuedSession`), which acd cannot use.
+    #[test]
+    fn only_the_token_only_form_of_t3_output_is_a_token() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t3.token");
+        let write = |text: &str| {
+            std::fs::write(&path, text).unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        };
+        write("Issued bearer access token s1.\nScopes: orchestration:read orchestration:operate\nToken: abc.def\nExpires at: 2027-01-10T00:00:00.000Z\n");
+        assert_eq!(read_token(&path), Err("t3.token is not a valid token".into()));
+        write("abc.def\n");
+        assert_eq!(read_token(&path), Ok("abc.def".into()));
+        assert!(read_token(&dir.path().join("missing")).unwrap_err().contains("--token-only"));
+    }
 
     #[derive(Clone, Default)]
     struct Buffer(Arc<StdMutex<Vec<u8>>>);

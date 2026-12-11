@@ -183,7 +183,7 @@ sockets with `herdr.extra_sockets` in the config.
 **T3 Code.** Issue a token and set the server URL:
 
 ```sh
-(umask 077; t3 auth session issue \
+(umask 077; t3 auth session issue --token-only --label acd \
   --scope orchestration:read --scope orchestration:operate \
   > ~/.config/acd/t3.token)
 ```
