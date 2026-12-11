@@ -1035,7 +1035,17 @@ impl Inbox {
         self.view_tx.send_replace(v);
     }
     async fn fire_due(self: &Arc<Self>) {
-        let due = { self.inner.lock().unwrap().actions.due(Instant::now()) };
+        // Each card is reserved under the lock that ends its countdown, so no
+        // pick can slip in before the command is on its way (one answer per
+        // card); every exit below releases it.
+        let due = {
+            let mut inner = self.inner.lock().unwrap();
+            let due = inner.actions.due(Instant::now());
+            for a in &due {
+                inner.busy.insert(a.card_key.clone());
+            }
+            due
+        };
         for action in due {
             // The countdown ended: `cancel(id)` can no longer stop it.
             #[cfg(feature = "testing")]
@@ -1055,10 +1065,12 @@ impl Inbox {
                 })
             };
             let Some((handle, state)) = data else {
+                self.inner.lock().unwrap().busy.remove(&action.card_key);
                 self.not_sent(&action, NotSentReason::Offline).await;
                 continue;
             };
             if let Err(reason) = check_reason(&action, &state) {
+                self.inner.lock().unwrap().busy.remove(&action.card_key);
                 self.not_sent(&action, reason).await;
                 continue;
             }
@@ -1086,12 +1098,8 @@ impl Inbox {
                 }
                 _ => None,
             };
-            {
-                let mut inner = self.inner.lock().unwrap();
-                inner.busy.insert(action.card_key.clone());
-                if let Some(k) = &sent {
-                    inner.sent.insert(k.clone(), Sent::InFlight);
-                }
+            if let Some(k) = &sent {
+                self.inner.lock().unwrap().sent.insert(k.clone(), Sent::InFlight);
             }
             let ib = self.clone();
             tokio::spawn(async move {

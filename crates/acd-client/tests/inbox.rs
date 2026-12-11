@@ -2705,8 +2705,23 @@ async fn notice_until(ib: &Inbox, text: &str) {
     .await;
 }
 
-fn resolved_by_inbox() -> Value {
-    serde_json::json!({"type":"request.resolved","epoch":"e1","seq":2,"request_id":ANSWER_REQ,"agent_id":"a1","by":"inbox","option_id":"allow"})
+
+
+/// Sends `by: inbox` for a1, then a terminal resolution for the working agent
+/// a2 and waits for a2's notice. One watcher handles a machine's events in
+/// order, so a1's resolution has been handled when this returns.
+async fn resolve_by_inbox_and_sync(ib: &Inbox, c: &FakeConn, seq: u64) {
+    c.send(serde_json::json!({"type":"request.resolved","epoch":"e1","seq":seq,"request_id":ANSWER_REQ,"agent_id":"a1","by":"inbox","option_id":"allow"})).await;
+    c.send(serde_json::json!({"type":"request.resolved","epoch":"e1","seq":seq + 1,"request_id":"r-a2","agent_id":"a2","by":"terminal"})).await;
+    view_until(ib, "the marker resolution", |v| {
+        v.cards.iter().any(|c| c.key == "m1/a2" && c.notice.as_ref().is_some_and(|n| n.text == "Answered in the terminal"))
+    })
+    .await;
+}
+
+async fn add_marker_agent(ib: &Inbox, c: &FakeConn, seq: u64) {
+    c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":seq,"agent":working_agent("a2")})).await;
+    view_until(ib, "a2", |v| v.cards.iter().any(|c| c.key == "m1/a2")).await;
 }
 
 /// `by: inbox` can beat this inbox's result. The result decides whose
@@ -2718,11 +2733,11 @@ async fn a_confirmation_before_the_result_waits_for_it() {
         (serde_json::json!({"ok":false,"error":{"code":"request_busy","message":"busy"}}), NOTICE_ANSWERED_BY_ANOTHER),
     ] {
         let (f, c, ib) = setup().await;
+        add_marker_agent(&ib, &c, 2).await;
         ib.pick("m1/a1", ANSWER_REQ, "allow", 1).unwrap();
         ib.expire_countdowns_for_test();
         let frame = answer_frame(&f).await;
-        c.send(resolved_by_inbox()).await;
-        tokio::time::sleep(Duration::from_millis(100)).await;
+        resolve_by_inbox_and_sync(&ib, &c, 3).await;
         assert_eq!(notice_text(&ib), None, "no guess before the result");
         let mut r = result.clone();
         r["type"] = "result".into();
@@ -2749,13 +2764,14 @@ async fn a_lost_result_reads_not_confirmed_in_either_order() {
     for resolution_first in [true, false] {
         let timing = acd_client::Timing { stale_inflight: Duration::ZERO, ..held() };
         let (f, c, ib) = setup_with(timing).await;
+        add_marker_agent(&ib, &c, 2).await;
         let mut rx = ib.action_outcomes();
         let id = ib.pick("m1/a1", ANSWER_REQ, "allow", 1).unwrap();
         ib.expire_countdowns_for_test();
         answer_frame(&f).await;
         if resolution_first {
-            c.send(resolved_by_inbox()).await;
-            tokio::time::sleep(Duration::from_millis(100)).await;
+            resolve_by_inbox_and_sync(&ib, &c, 3).await;
+            assert_eq!(notice_text(&ib), None, "no guess before the result");
         }
         // Same epoch, but the command is too old to resend: Uncertain.
         c.close(1001).await;
@@ -2767,10 +2783,12 @@ async fn a_lost_result_reads_not_confirmed_in_either_order() {
                 o => panic!("{o:?}"),
             }
         }
-        if !resolution_first {
-            c2.send(serde_json::json!({"type":"snapshot","epoch":"e1","seq":1,"agents":[pending_agent()]})).await;
-            c2.send(resolved_by_inbox()).await;
-        }
         notice_until(&ib, NOTICE_NOT_CONFIRMED).await;
+        if !resolution_first {
+            // The late resolution is handled and the warning stays.
+            c2.send(serde_json::json!({"type":"snapshot","epoch":"e1","seq":2,"agents":[pending_agent(), working_agent("a2")]})).await;
+            resolve_by_inbox_and_sync(&ib, &c2, 3).await;
+            assert_eq!(notice_text(&ib).as_deref(), Some(NOTICE_NOT_CONFIRMED));
+        }
     }
 }
