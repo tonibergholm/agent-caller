@@ -42,10 +42,11 @@ async fn answer_is_delivered_then_resolved_by_source_evidence() {
         by: ResolvedBy::Inbox,
     });
     loop {
-        if let ServerMessage::RequestResolved { by, option_id, .. } = rx.recv().await.unwrap() {
+        if let ServerMessage::RequestResolved { by, option_id, answer_id, .. } = rx.recv().await.unwrap() {
             assert_eq!(
-                (by, option_id.as_deref()),
-                (ResolvedBy::Inbox, Some("allow"))
+                (by, option_id.as_deref(), answer_id.as_deref()),
+                (ResolvedBy::Inbox, Some("allow"), Some("c1")),
+                "the resolution names the command that claimed it"
             );
             break;
         }

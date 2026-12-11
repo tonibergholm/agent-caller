@@ -554,7 +554,9 @@ enough. The evidence per answer path:
   without one (an older daemon), nothing about whose answer it was. While
   the request is `answering`, a client shows the answer as sent and waiting
   for confirmation, never as confirmed. `by: "uncertain"`, and a client's
-  own lost result, read "not confirmed".
+  own lost result, read "not confirmed". A client remembers its answer ids
+  in memory: after a client restart, a later resolution of its own answer
+  reads as another inbox's.
 - **`external`.** The producer acknowledges the answer it fetched (§8).
   `applied` resolves `by: "inbox"`; `rejected` resolves `by: "agent"` with
   reason `rejected`; `failed`, an unacknowledged answer past its deadline

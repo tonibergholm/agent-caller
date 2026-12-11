@@ -251,7 +251,6 @@ fn terminal_end_after_claim_stays_terminal() {
         key: CorrelationKey("k".into()),
         by: ResolvedBy::Terminal,
     });
-    // The claim still names its command: the client then knows its own answer lost.
     assert!(ch.contains(&Change::RequestResolved {
         request_id: id.clone(),
         agent_id: "a1".into(),

@@ -258,6 +258,16 @@ and `-local.md`). Core 1 to 8 and local F1 to F5 are fixed.
 - **T3 cursor retention.** A busy root thread re-pulls a ~24 MB snapshot after
   each `release()`; keep the cursor for Working-class releases.
 
+## Delivery attribution
+
+- `request.resolved.answer_id` decides "confirmed" vs "answered from another
+  inbox". Left as is: a client's answer ids live in memory (after a restart
+  its own answer reads as another's); a confirmation followed by this
+  client's lost result is overwritten by "Not confirmed"; a paired peer that
+  reuses an answer id it saw can make another inbox read its answer as
+  confirmed (cosmetic: such a peer can answer anything anyway; keying the
+  ids by request would close it).
+
 ## Mac app
 
 - Clearing the clipboard after pairing (0.8.1) is not yet checked on a device.

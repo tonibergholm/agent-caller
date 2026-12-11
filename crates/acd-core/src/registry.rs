@@ -933,9 +933,7 @@ impl Registry {
     /// Records which `request.answer` holds the claim on `request_id`, so its
     /// resolution can name it (`request.resolved.answer_id`).
     pub fn note_claim(&mut self, request_id: &str, command_id: &str) {
-        if let Some(e) = self.requests.get_mut(request_id)
-            && e.claimed.is_some()
-        {
+        if let Some(e) = self.requests.get_mut(request_id) {
             e.claimed_by = Some(command_id.to_owned());
         }
     }
