@@ -2036,3 +2036,26 @@ async fn the_t3_source_warns_before_the_token_expires() {
     assert!(note.starts_with("the T3 token expired on "), "{note}");
     assert_eq!(t3_state(&r), SourceState::Degraded);
 }
+
+/// The note appears as time passes on a live connection (the tick), and a
+/// replaced token clears it without a reconnect.
+#[tokio::test]
+async fn the_token_note_follows_the_clock_and_a_replaced_token() {
+    use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+    let fake = FakeT3::start().await;
+    let r = rig(fake).await;
+    until("ok", || (t3_state(&r) == SourceState::Ok).then_some(())).await;
+    // Seven days and two seconds left: no note yet, then the week begins.
+    let exp = (chrono::Utc::now() + chrono::Duration::days(7) + chrono::Duration::seconds(2)).timestamp_millis();
+    let token = format!("{}.sig", URL_SAFE_NO_PAD.encode(json!({"v": 1, "exp": exp}).to_string()));
+    r.fake.set_token(&token);
+    write_token(&r, &token);
+    r.fake.drop_connections();
+    until("reconnected", || (r.fake.connections() >= 2 && t3_state(&r) == SourceState::Ok).then_some(())).await;
+    assert_eq!(t3_message(&r), None, "more than a week left");
+    until("the tick warns", || t3_message(&r).filter(|m| m.contains("expires in 7 days"))).await;
+    // The user issues a new token: the note goes on the next tick.
+    write_token(&r, &token_expiring_in(30));
+    until("cleared", || (t3_message(&r).is_none()).then_some(())).await;
+    assert_eq!(t3_state(&r), SourceState::Ok);
+}

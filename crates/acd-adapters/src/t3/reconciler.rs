@@ -246,14 +246,16 @@ async fn run(cfg: SyncConfig, core: Arc<Core>, shared: Arc<Shared>) {
             }
         };
         s.token_expires = wire::token_expiry(&token);
+        s.token_path = Some(cfg.token_path.clone());
         match conn::connect(&url, &token, &cfg.timing.conn).await {
             Err(e) => {
                 // Fixed messages (Task 3); a rejected token that has expired
                 // says so, with the date, instead.
-                let expired = matches!(e, ConnectError::Unauthorized)
-                    .then(|| s.token_note(Utc::now()))
-                    .flatten()
-                    .filter(|n| n.contains("expired"));
+                let now = Utc::now();
+                let expired = s
+                    .token_expires
+                    .filter(|exp| matches!(e, ConnectError::Unauthorized) && *exp <= now)
+                    .and_then(|exp| wire::token_note(exp, now));
                 s.status(SourceState::Degraded, Some(expired.unwrap_or_else(|| e.to_string())));
                 let wait = if matches!(e, ConnectError::Unreachable) {
                     backoff
@@ -443,8 +445,10 @@ struct Reconciler {
     last_decode_error: Option<Instant>,
     /// A problem the adapter reported through the mailbox, and when.
     adapter_degraded: Option<(&'static str, Instant)>,
-    /// When the token in use expires (from its claims), for the status note.
+    /// When the token expires (from its claims), for the status note.
     token_expires: Option<DateTime<Utc>>,
+    /// Where it is read from, to notice a replaced token while a note shows.
+    token_path: Option<PathBuf>,
     overflow_streak: usize,
     peak_working: usize,
     peak_discovery: usize,
@@ -484,6 +488,7 @@ impl Reconciler {
             last_decode_error: None,
             adapter_degraded: None,
             token_expires: None,
+            token_path: None,
             overflow_streak: 0,
             peak_working: 0,
             peak_discovery: 0,
@@ -493,8 +498,21 @@ impl Reconciler {
         }
     }
 
-    fn token_note(&self, now: DateTime<Utc>) -> Option<String> {
-        self.token_expires.and_then(|exp| wire::token_note(exp, now))
+    /// The note for a working connection: a future expiry only. While one is
+    /// due, the token file is read again, so replacing the token, as the note
+    /// asks, clears it (the next connect uses the new one).
+    fn ok_note(&mut self) -> Option<String> {
+        let now = Utc::now();
+        let due = self.token_expires.and_then(|exp| wire::token_note(exp, now)).is_some();
+        if due
+            && let Some(path) = &self.token_path
+            && let Ok(token) = read_token(path)
+        {
+            self.token_expires = wire::token_expiry(&token);
+        }
+        self.token_expires
+            .filter(|exp| *exp > now)
+            .and_then(|exp| wire::token_note(exp, now))
     }
 
     fn status(&self, state: SourceState, message: Option<String>) {
@@ -504,7 +522,7 @@ impl Reconciler {
 
     /// The status of a synchronized connection. Until the shell
     /// synchronizes, the connection status set by `run` stands.
-    fn refresh_status(&self) {
+    fn refresh_status(&mut self) {
         if !self.shell_synced {
             return;
         }
@@ -520,7 +538,8 @@ impl Reconciler {
             );
         } else {
             // Still working, but say so a week before the token runs out.
-            self.status(SourceState::Ok, self.token_note(Utc::now()));
+            let note = self.ok_note();
+            self.status(SourceState::Ok, note);
         }
     }
 
