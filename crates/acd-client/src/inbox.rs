@@ -290,6 +290,9 @@ enum Sent {
     Delivered,
     /// The result was lost: whose answer `by: inbox` confirmed is unknown.
     Uncertain,
+    /// `by: inbox` arrived while in flight and was read as this inbox's; the
+    /// result corrects that if it says the claim was lost.
+    Assumed,
 }
 
 /// Whether this inbox's answer is the one confirmed: `None` when its result
@@ -297,7 +300,7 @@ enum Sent {
 /// then says it lost the claim, that result's notice replaces this one.
 fn sent_delivered(s: &Sent) -> Option<bool> {
     match s {
-        Sent::Delivered | Sent::InFlight => Some(true),
+        Sent::Delivered | Sent::InFlight | Sent::Assumed => Some(true),
         Sent::Uncertain => None,
     }
 }
@@ -1111,17 +1114,17 @@ impl Inbox {
                 }
                 let mut inner = ib.inner.lock().unwrap();
                 inner.busy.remove(&action.card_key);
-                // Still recorded: the request has not resolved yet. Gone: the
-                // resolution came first and assumed this answer was the one.
-                let resolved = sent.as_ref().is_some_and(|k| inner.sent.remove(k).is_none());
-                if let Some(k) = sent.filter(|_| !resolved) {
+                let entry = sent.as_ref().and_then(|k| inner.sent.remove(k));
+                let assumed = matches!(entry, Some(Sent::Assumed));
+                if let (Some(Sent::InFlight), Some(k)) = (entry, sent) {
+                    // Not resolved yet: keep what the result says for it.
                     match out {
                         Some(Outcome::Delivered) => _ = inner.sent.insert(k, Sent::Delivered),
                         Some(Outcome::Uncertain) => _ = inner.sent.insert(k, Sent::Uncertain),
                         _ => {}
                     }
                 }
-                if resolved && matches!(out, Some(Outcome::Failed { .. } | Outcome::NotSent(_))) {
+                if assumed && matches!(out, Some(Outcome::Failed { .. } | Outcome::NotSent(_))) {
                     // It lost the claim after all.
                     inner.notices.insert(
                         action.card_key,
@@ -1218,6 +1221,10 @@ impl Inbox {
                 let card_key = view::card_key(key, &agent_id, incarnation.as_deref());
                 let k = (key.to_owned(), request_id);
                 let n = match (by, inner.sent.remove(&k)) {
+                    (acd_protocol::ResolvedBy::Inbox, Some(Sent::InFlight)) => {
+                        inner.sent.insert(k, Sent::Assumed);
+                        Some(view::inbox_answer_notice(Some(true)))
+                    }
                     (acd_protocol::ResolvedBy::Inbox, Some(s)) => Some(view::inbox_answer_notice(sent_delivered(&s))),
                     (acd_protocol::ResolvedBy::Inbox, None) => Some(view::inbox_answer_notice(Some(false))),
                     _ => view::resolution_notice(by, reason, message.as_deref()),
