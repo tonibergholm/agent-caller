@@ -123,11 +123,13 @@ that targets Android 17 cannot reach the local network until the user grants
 `ACCESS_LOCAL_NETWORK`, and whether Tailscale's `100.64.0.0/10` counts as
 local network needs an Android 17 phone on a tailnet to find out. The Java
 compiles against the API 23 `android.jar`, which only narrows the API it can
-call; `build-apk.sh` uses the `minSdk` for the NDK API level, the dex and the
-signature (v3 only). The window is `FLAG_SECURE`, so the pairing line stays out
-of screenshots and the recents screen. Android 15 and later draw an app that
-targets 35 or later edge to edge; the scroll view sets `fitsSystemWindows`, so
-it pads for the status and navigation bars and the keyboard.
+call; `build-apk.sh` uses the `minSdk` for the dex, the signature and, with a
+real NDK, the NDK API level (the sandbox stand-in still links at 23). The
+window is `FLAG_SECURE`, so the pairing line stays out of screenshots and the
+recents screen. Android 15 and later draw an app that targets 35 or later edge
+to edge; the scroll view sets `fitsSystemWindows`, so it is padded for the
+system bars. `emulator-smoke.sh` checks that the first screen starts below the
+action bar; the navigation bar and keyboard padding are not checked.
 
 ### The stand-in sysroot (`tools/sandbox-ndk.sh`)
 
@@ -363,9 +365,9 @@ In the sandbox, 2026-11-04:
   the install needed a tap on the tablet: Android 14 warned that the app was
   built for an older version. CI cannot repeat the arm64 check, because
   GitHub's arm64 Linux runners have no `/dev/kvm` for an emulator. Not
-  verified: API 35 and 37, the Keystore key being created and used, the 16
-  KiB alignment on a 16 KiB-page device, and the sandbox's stand-in link
-  against the real bionic ABI (CI links with the real NDK).
+  verified: this build on API 34, 35 and 37, the Keystore key being created
+  and used, the 16 KiB alignment on a 16 KiB-page device, and the sandbox's
+  stand-in link against the real bionic ABI (CI links with the real NDK).
 - The Keystore: `KeystoreCipher` compiles against the API 23 `android.jar` and
   the contract is tested through the JNI with a software double. The real
   `AndroidKeyStore` provider was never called. Key invalidation (for example a

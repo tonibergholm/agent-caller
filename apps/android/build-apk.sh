@@ -47,7 +47,7 @@ rust_target() { case $1 in arm64-v8a) echo aarch64-linux-android ;; x86_64) echo
 if [ -n "${ANDROID_NDK_HOME:-}" ]; then
   case $(uname -s) in Darwin) tag=darwin-x86_64 ;; *) tag=linux-x86_64 ;; esac
   bin=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$tag/bin
-  [ -x "$bin/aarch64-linux-android$api-clang" ] || { echo "not an NDK: $ANDROID_NDK_HOME" >&2; exit 1; }
+  [ -x "$bin/aarch64-linux-android$api-clang" ] || { echo "not an NDK r26+ with API $api clang: $ANDROID_NDK_HOME" >&2; exit 1; }
   for abi in $abis; do
     t=$(rust_target "$abi"); u=$(echo "$t" | tr 'a-z-' 'A-Z_'); l=$(echo "$t" | tr - _)
     export "CC_$l=$bin/${t%%-*}-linux-android$api-clang"
