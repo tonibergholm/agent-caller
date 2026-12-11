@@ -404,7 +404,10 @@ Agent {
   parent_title: string | null        // optional; a subagent's parent thread title when known
   incarnation?: string               // optional, opaque; changes when the agent behind `id` changes (herdr: a new agent in the same pane)
   waiting_on?: string                // optional; why a needs_you agent with no request needs the user, in the source's words (§6.2)
+  open?: OpenTarget                  // optional; where the agent opens in its source app (§6.2)
 }
+OpenTarget = { type: "t3_thread", environment_id: string, thread_id: string }
+                                     // an unknown type decodes as `unknown` and is ignored
 
 Request {
   revision: u64                      // increases when answer-relevant content changes
@@ -633,9 +636,23 @@ request to answer, in the source's words. It is set only with
   thread counts as needing the user for visibility, like a pending
   request. Background work without the flag keeps the thread `working`.
 - There is nothing to answer: clients offer no answer action and point the
-  user to the source ("Continue in T3"). acd has no link to the thread.
+  user to the source ("Continue in T3").
 - **Fallback.** An older client shows the agent as needing you with no
   request ("Answer in T3").
+
+**`Agent.open`** names where the user can open the agent in its source app.
+A daemon sends ids, never a URL; a client builds the link itself, so a peer
+cannot choose what the client opens.
+
+- `t3_thread`: T3 Code's environment id (from `server.getConfig`, read once
+  per connection with the existing `orchestration:read` scope) and the raw
+  thread id. A client opens
+  `t3code://threads/<environment_id>/<thread_id>`, percent-encoding every
+  byte outside `A-Z a-z 0-9 - _ . ~`; T3 decodes each part. Only on the
+  user's request, and only on a machine where T3 Code is installed (the
+  Mac app; not the phone shells). A T3 that does not answer
+  `server.getConfig` leaves agents without it.
+- **Fallback.** Without the field a client offers nothing to open.
 
 ## 7. Machine-readable definitions
 

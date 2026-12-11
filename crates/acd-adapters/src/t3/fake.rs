@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use tokio::sync::{Notify, mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 
-use super::wire::{DISPATCH, SUBSCRIBE_SHELL, SUBSCRIBE_THREAD};
+use super::wire::{DISPATCH, GET_CONFIG, SUBSCRIBE_SHELL, SUBSCRIBE_THREAD};
 
 pub const FAKE_TOKEN: &str = "fake-t3-token";
 const NOW: &str = "2026-10-08T07:00:00.000Z";
@@ -204,6 +204,9 @@ enum Outcome {
 
 struct State {
     reject: Option<Reject>,
+    /// What `server.getConfig` reports as the environment id; `None` answers
+    /// it like an unknown tag (an older T3).
+    environment_id: Option<String>,
     head: u64,
     threads: Vec<Value>,
     shell_log: Vec<(u64, Value)>,
@@ -681,6 +684,11 @@ impl Shared {
                     vec![]
                 }
             },
+            GET_CONFIG if st.environment_id.is_some() => {
+                let exit = json!({"_tag": "Success", "value": {"environment": {
+                    "environmentId": st.environment_id, "label": "fake", "platform": "darwin", "serverVersion": "0"}}});
+                vec![exit_frame(&id, &exit)]
+            }
             other => {
                 let mut exit = exit_of("rpc_exit_die_unknown_tag.json");
                 exit = replace_text(&exit, &[("orchestration.nope", other)]);
@@ -823,6 +831,7 @@ impl FakeT3 {
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
                 reject: None,
+                environment_id: None,
                 head: 1,
                 threads: vec![],
                 shell_log: vec![],
@@ -873,6 +882,11 @@ impl FakeT3 {
 
     pub fn reject(&self, r: Option<Reject>) {
         self.shared.lock().reject = r;
+    }
+
+    /// Makes `server.getConfig` report this environment id.
+    pub fn set_environment_id(&self, id: &str) {
+        self.shared.lock().environment_id = Some(id.to_owned());
     }
 
     /// Shell `thread.updated`.

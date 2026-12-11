@@ -2836,6 +2836,7 @@ fn hooks_only_obs(id: &str, session: &Session) -> AgentObs {
         role: acd_protocol::AgentRole::Main,
         parent_title: None,
         waiting_on: None,
+        open: None,
     }
 }
 
@@ -2950,6 +2951,7 @@ mod tests {
             role: acd_protocol::AgentRole::Main,
             parent_title: None,
             waiting_on: None,
+            open: None,
         }
     }
 

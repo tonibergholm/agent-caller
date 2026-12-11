@@ -175,11 +175,15 @@ fn agent() -> impl Strategy<Value = Agent> {
         enum_of![AgentRole::Main, AgentRole::Subagent],
         opt(text()),
         opt(text()),
+        opt(prop_oneof![
+            (word(), word()).prop_map(|(environment_id, thread_id)| OpenTarget::T3Thread { environment_id, thread_id }),
+            Just(OpenTarget::Unknown),
+        ]),
     );
     (head, tail).prop_map(
         |(
             (id, machine_id, source, kind, title, cwd, project, state),
-            (state_since, failed, last_message, pending, can_send, role, parent_title, waiting_on),
+            (state_since, failed, last_message, pending, can_send, role, parent_title, waiting_on, open),
         )| Agent {
             id,
             machine_id,
@@ -198,6 +202,7 @@ fn agent() -> impl Strategy<Value = Agent> {
             parent_title,
             incarnation: None,
             waiting_on,
+            open,
         },
     )
 }

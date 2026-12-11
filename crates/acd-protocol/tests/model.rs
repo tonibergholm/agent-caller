@@ -273,6 +273,7 @@ fn agent_serializes_to_wire_shape() {
         parent_title: Some("Plan the rollout".into()),
         incarnation: Some("4.ab12".into()),
         waiting_on: None,
+        open: None,
     };
     let v = serde_json::to_value(&a).unwrap();
     assert_eq!(
@@ -321,6 +322,7 @@ fn an_agent_without_role_fields_is_a_main_agent() {
         parent_title: None,
         incarnation: None,
         waiting_on: None,
+        open: None,
     })
     .unwrap();
     // An older server sends neither field; a newer one may send a role this build does not know.
@@ -360,4 +362,21 @@ fn evidence_and_waiting_on_are_additive() {
     .unwrap();
     assert_eq!(a.waiting_on, None);
     assert!(serde_json::to_value(&a).unwrap().get("waiting_on").is_none());
+}
+
+#[test]
+fn an_open_target_is_additive_and_unknown_kinds_are_ignored() {
+    let v = json!({
+        "id": "a", "machine_id": "m", "source": "t3", "kind": "codex", "title": "t",
+        "cwd": null, "project": null, "state": "working", "state_since": "2026-10-07T12:00:00.000Z",
+        "failed": false, "last_message": null, "pending": null, "can_send": true
+    });
+    let mut a = serde_json::from_value::<Agent>(v.clone()).unwrap();
+    assert_eq!(a.open, None);
+    assert!(serde_json::to_value(&a).unwrap().get("open").is_none());
+    a.open = Some(OpenTarget::T3Thread { environment_id: "e".into(), thread_id: "t".into() });
+    assert_eq!(serde_json::to_value(&a).unwrap()["open"], json!({"type": "t3_thread", "environment_id": "e", "thread_id": "t"}));
+    let mut newer = v;
+    newer["open"] = json!({"type": "vscode_window", "path": "/x"});
+    assert_eq!(serde_json::from_value::<Agent>(newer).unwrap().open, Some(OpenTarget::Unknown));
 }

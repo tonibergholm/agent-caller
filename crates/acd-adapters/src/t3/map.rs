@@ -124,6 +124,8 @@ pub fn agent_obs(t: &ShellThread, project: Option<&Project>, hidden: &HashSet<St
         },
         parent_title: None,
         waiting_on,
+        // The reconciler adds it once it knows T3's environment id.
+        open: None,
     }
 }
 

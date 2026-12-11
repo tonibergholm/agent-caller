@@ -16,6 +16,7 @@ fn agent(id: &str) -> AgentObs {
         role: acd_protocol::AgentRole::Main,
         parent_title: None,
         waiting_on: None,
+        open: None,
     }
 }
 

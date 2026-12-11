@@ -537,3 +537,16 @@ test("a T3 background input wait says why and where, with nothing to answer here
   render(Card, props(c));
   expect(screen.getByText("Answer in T3")).toBeTruthy();
 });
+
+test("a T3 card with a link offers Open in T3; one without does not", async () => {
+  const onopen = vi.fn();
+  const c = card({ key: "m/x" });
+  c.agent = { ...c.agent, source: "t3", pending: null, waiting_on: "gcloud auth login", open: { type: "t3_thread", environment_id: "env", thread_id: "t" } };
+  render(Card, { ...props(c), onopen });
+  await userEvent.click(screen.getByRole("button", { name: /open in t3/i }));
+  expect(onopen).toHaveBeenCalled();
+  cleanup();
+  c.agent = { ...c.agent, open: undefined };
+  render(Card, props(c));
+  expect(screen.queryByRole("button", { name: /open in t3/i })).toBeNull();
+});

@@ -84,6 +84,7 @@ struct MailboxInner {
     answered: HashSet<(String, String)>,
     ended: Vec<(String, ResolvedBy)>,
     degraded: Option<&'static str>,
+    environment: Option<String>,
 }
 
 impl Mailbox {
@@ -112,6 +113,12 @@ impl Mailbox {
         self.notify.notify_one();
     }
 
+    /// T3's environment id, from `server.getConfig` on this connection.
+    pub fn environment(&self, id: String) {
+        self.inner.lock().expect("mailbox").environment = Some(id);
+        self.notify.notify_one();
+    }
+
     pub fn request_ended(&self, request_id: String, by: ResolvedBy) {
         self.inner
             .lock()
@@ -125,6 +132,10 @@ impl Mailbox {
     pub fn take(&self) -> (Vec<(String, String)>, Option<&'static str>) {
         let mut inner = self.inner.lock().expect("mailbox");
         (inner.answered.drain().collect(), inner.degraded.take())
+    }
+
+    fn take_environment(&self) -> Option<String> {
+        self.inner.lock().expect("mailbox").environment.take()
     }
 
     fn take_ended(&self) -> Vec<(String, ResolvedBy)> {
@@ -426,6 +437,8 @@ struct Reconciler {
     peak_working: usize,
     peak_discovery: usize,
     pending_ends: DeferredEnds,
+    /// T3's environment id (`server.getConfig`), for agents' open links.
+    environment_id: Option<String>,
 }
 
 fn unreadable_detail(v: &Value) -> Value {
@@ -459,6 +472,7 @@ impl Reconciler {
             peak_working: 0,
             peak_discovery: 0,
             pending_ends: DeferredEnds::default(),
+            environment_id: None,
         }
     }
 
@@ -522,6 +536,15 @@ impl Reconciler {
             }
             Err(_) => conn.close("connection to T3 lost"),
         }
+        // Best effort: without the environment id, agents just have no link.
+        let (config_conn, config_shared, deadline) = (conn.clone(), self.shared.clone(), Instant::now() + self.timing.sync_timeout);
+        tokio::spawn(async move {
+            if let Ok(config) = config_conn.call(wire::GET_CONFIG, &json!({}), deadline).await
+                && let Some(id) = wire::environment_id(&config)
+            {
+                config_shared.mailbox.environment(id);
+            }
+        });
         let shared = self.shared.clone();
         // One persistent interval, so a steady flow of chunks cannot
         // postpone the tick.
@@ -577,6 +600,15 @@ impl Reconciler {
     }
 
     fn drain_mailbox(&mut self) {
+        if let Some(id) = self.shared.mailbox.take_environment()
+            && self.environment_id.as_deref() != Some(id.as_str())
+        {
+            self.environment_id = Some(id);
+            let ids: Vec<String> = self.threads.keys().cloned().collect();
+            for id in ids {
+                self.upsert(&id);
+            }
+        }
         let (answered, degraded) = self.shared.mailbox.take();
         for (request_id, by) in self.shared.mailbox.take_ended() {
             self.pending_ends.enqueue(request_id, by);
@@ -1042,6 +1074,7 @@ impl Reconciler {
             .get(thread_id)
             .and_then(|t| t.shell.as_ref())
             .and_then(|s| self.parent_title(s));
+        let environment = self.environment_id.clone();
         let Some(t) = self.threads.get_mut(thread_id) else {
             return;
         };
@@ -1052,6 +1085,10 @@ impl Reconciler {
                 if obs.role == AgentRole::Subagent {
                     obs.parent_title = parent_title;
                 }
+                obs.open = environment.map(|environment_id| acd_protocol::OpenTarget::T3Thread {
+                    environment_id,
+                    thread_id: s.id.clone(),
+                });
                 obs
             }
             _ => unknown_obs(thread_id, t.last_obs.as_ref()),
@@ -1693,6 +1730,7 @@ fn unknown_obs(thread_id: &str, last: Option<&AgentObs>) -> AgentObs {
         role: acd_protocol::AgentRole::Main,
         parent_title: None,
         waiting_on: None,
+        open: None,
     });
     obs.state = AgentState::Unknown;
     obs.failed = false;

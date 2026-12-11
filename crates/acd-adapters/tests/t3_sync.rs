@@ -1953,3 +1953,26 @@ async fn a_background_task_waiting_on_the_user_needs_you_without_a_request() {
     })
     .await;
 }
+
+/// T3's environment id (`server.getConfig`) gives each agent a link back to
+/// its thread, built from the raw thread id; an older T3 that does not
+/// answer leaves agents without one.
+#[tokio::test]
+async fn agents_get_a_t3_thread_link_from_the_environment_id() {
+    let fake = FakeT3::start().await;
+    fake.set_environment_id("env-1");
+    fake.put_thread(root("a", "running"));
+    let r = rig(fake).await;
+    until("a linked", || agent(&r, "a")?.open).await;
+    assert_eq!(
+        agent(&r, "a").unwrap().open,
+        Some(acd_protocol::OpenTarget::T3Thread { environment_id: "env-1".into(), thread_id: "a".into() })
+    );
+
+    let fake = FakeT3::start().await;
+    fake.put_thread(root("b", "running"));
+    let r = rig(fake).await;
+    until("b", || agent(&r, "b")).await;
+    until("ok", || (t3_state(&r) == SourceState::Ok).then_some(())).await;
+    assert_eq!(agent(&r, "b").unwrap().open, None, "no environment id, no link");
+}

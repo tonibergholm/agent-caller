@@ -28,6 +28,8 @@ pub struct AgentObs {
     pub parent_title: Option<String>,
     /// Why the agent needs the user without a request (PROTOCOL.md §6).
     pub waiting_on: Option<String>,
+    /// Where the agent opens in its source app (PROTOCOL.md §6).
+    pub open: Option<OpenTarget>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -672,6 +674,7 @@ impl Registry {
             parent_title: o.parent_title,
             incarnation: self.incarnations.get(&o.id).cloned(),
             waiting_on,
+            open: o.open,
         };
         if self.agents.get(&o.id) == Some(&agent) {
             return vec![];
@@ -1033,6 +1036,7 @@ mod tests {
             role: AgentRole::Main,
             parent_title: None,
             waiting_on: None,
+            open: None,
         }));
     }
 
@@ -1112,6 +1116,7 @@ mod tests {
             role: AgentRole::Main,
             parent_title: None,
             waiting_on: None,
+            open: None,
         }));
         let agent = registry.agents().remove(0);
         assert!(serde_json::to_vec(&agent).unwrap().len() <= MAX_AGENT_BYTES);
@@ -1155,6 +1160,7 @@ mod tests {
             role: AgentRole::Main,
             parent_title: Some("😀".repeat(200)),
             waiting_on: None,
+            open: None,
         };
         for cwd in ["😀".repeat(5000), "\"".repeat(5000)] {
             for screen_len in [40_000, 48_000] {
@@ -1205,6 +1211,7 @@ mod tests {
             role: AgentRole::Main,
             parent_title: None,
             waiting_on: None,
+            open: None,
         }));
         let mut request = RequestObs {
             agent_id: "agent".into(),

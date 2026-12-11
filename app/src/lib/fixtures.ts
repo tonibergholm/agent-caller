@@ -145,6 +145,7 @@ export function fakeApi(
     cancel: rec("cancel", true),
     escape: rec("escape", opts.escapeReturns ?? false),
     markSeen: rec("markSeen", undefined),
+    openSource: rec("openSource", undefined),
     setShowIdle: rec("setShowIdle", undefined),
     setShowSubagents: rec("setShowSubagents", undefined),
     setShowHookOnly: rec("setShowHookOnly", undefined),

@@ -170,6 +170,9 @@
       case "markSeen":
         await api.markSeen(effect.cardKey);
         return;
+      case "openSource":
+        await api.openSource(effect.cardKey);
+        return;
       case "submitReply": {
         const text = replyText;
         if (text.trim() === "" || byteLength(text) > MAX_REPLY_BYTES) return;
@@ -283,6 +286,7 @@
         oncancel={(actionId) => act(api.cancel(actionId))}
         onreply={() => act(run({ kind: "openReply", cardKey: c.key }))}
         onmarkseen={() => act(run({ kind: "markSeen", cardKey: c.key }))}
+        onopen={() => act(run({ kind: "openSource", cardKey: c.key }))}
         onanswer={() => act(run({ kind: "submitAnswer", cardKey: c.key }))}
       />
     {:else}
@@ -293,6 +297,7 @@
         oncancel={(actionId) => act(api.cancel(actionId))}
         onreply={() => act(run({ kind: "openReply", cardKey: c.key }))}
         onmarkseen={() => act(run({ kind: "markSeen", cardKey: c.key }))}
+        onopen={() => act(run({ kind: "openSource", cardKey: c.key }))}
       />
     {/if}
     {#if st.replyFor === c.key}

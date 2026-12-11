@@ -341,4 +341,20 @@ pub struct Agent {
     /// otherwise and from older daemons.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub waiting_on: Option<String>,
+    /// Where the user can open this agent in its source app. Absent when the
+    /// source cannot say, and from older daemons.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open: Option<OpenTarget>,
+}
+
+/// A place in a source app that a client may open for the user. The client
+/// builds the link itself from these parts; a daemon never sends a URL.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Serialize, Deserialize, JsonSchema, Clone, Debug, PartialEq, Eq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum OpenTarget {
+    /// A T3 Code thread: `t3code://threads/<environment_id>/<thread_id>`.
+    T3Thread { environment_id: String, thread_id: String },
+    #[serde(other)]
+    Unknown,
 }

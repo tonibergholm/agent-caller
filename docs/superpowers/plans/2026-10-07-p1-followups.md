@@ -251,10 +251,13 @@ and `-local.md`). Core 1 to 8 and local F1 to F5 are fixed.
   a whole frame, not write progress.
 - **Background input wait (2026-12-11).** `needsUserAction` maps to
   `needs_you` with `waiting_on` (PROTOCOL.md §6.2). Verified against T3 Code's
-  bundled schema and the fake server only, not a live thread. There is no way
-  back to the thread yet: T3 opens `t3code://threads/<environmentId>/<threadId>`,
-  but acd does not know the environment id. No desktop notification fires for
-  it either (notifications follow `request.opened`).
+  bundled schema and the fake server only, not a live thread. No desktop
+  notification fires for it (notifications follow `request.opened`).
+- **Open in T3 (`Agent.open`).** The environment id comes from
+  `server.getConfig`; checked against T3 Code's bundle and the fake server,
+  not against a live acd connection (the local acd's T3 token was rejected
+  at the time). The link opens the thread only where that T3 Code knows the
+  environment: the thread's own Mac, or a desktop with it linked.
 - **T3 cursor retention.** A busy root thread re-pulls a ~24 MB snapshot after
   each `release()`; keep the cursor for Working-class releases.
 

@@ -24,6 +24,8 @@ export interface Api {
   /** Atomic backend cancel of the newest countdown (D9). */
   escape(): Promise<boolean>;
   markSeen(cardKey: string): Promise<void>;
+  /** Opens the card's agent in its source app (T3 Code). */
+  openSource(cardKey: string): Promise<void>;
   setShowIdle(on: boolean): Promise<void>;
   setShowSubagents(on: boolean): Promise<void>;
   setShowHookOnly(on: boolean): Promise<void>;
@@ -86,6 +88,7 @@ export const tauriApi: Api = {
   cancel: (actionId) => invoke("cancel_action", { actionId }),
   escape: () => invoke("escape"),
   markSeen: (cardKey) => invoke("mark_seen", { cardKey }),
+  openSource: (cardKey) => invoke("open_source", { cardKey }),
   setShowIdle: (on) => invoke("set_show_idle", { on }),
   setShowSubagents: (on) => invoke("set_show_subagents", { on }),
   setShowHookOnly: (on) => invoke("set_show_hook_only", { on }),

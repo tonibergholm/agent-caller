@@ -2,6 +2,7 @@
 import type { AgentKind } from "./AgentKind";
 import type { AgentRole } from "./AgentRole";
 import type { AgentState } from "./AgentState";
+import type { OpenTarget } from "./OpenTarget";
 import type { Request } from "./Request";
 import type { Source } from "./Source";
 
@@ -27,4 +28,9 @@ incarnation?: string | null,
  * words. Set only with `state: needs_you` and `pending: null`. Absent
  * otherwise and from older daemons.
  */
-waiting_on?: string | null, };
+waiting_on?: string | null, 
+/**
+ * Where the user can open this agent in its source app. Absent when the
+ * source cannot say, and from older daemons.
+ */
+open?: OpenTarget | null, };

@@ -103,6 +103,14 @@ pub fn mark_seen<R: Runtime>(window: WebviewWindow<R>, state: State<'_, AppState
 }
 
 #[tauri::command]
+pub fn open_source<R: Runtime>(window: WebviewWindow<R>, state: State<'_, AppState>, card_key: String) -> Result<(), String> {
+    if !allowed(&window, PANEL) {
+        return Err("Not available from this window.".into());
+    }
+    core::open_source(&state.inbox, &card_key)
+}
+
+#[tauri::command]
 pub fn set_show_idle<R: Runtime>(window: WebviewWindow<R>, state: State<'_, AppState>, on: bool) {
     if !allowed(&window, PANEL_OR_SETTINGS) {
         return;
@@ -304,6 +312,7 @@ mod tests {
                     answer_text,
                     cancel_action,
                     mark_seen,
+                    open_source,
                     set_show_idle,
                     set_show_subagents,
                     set_show_hook_only,
@@ -441,6 +450,7 @@ mod tests {
                 case("answer_text", json!({"cardKey": "c", "requestId": "r", "revision": 1, "text": "hi"}), "panel", refusal(), unknown_card()),
                 case("cancel_action", json!({"actionId": "a"}), "panel", Ok(json!(false)), Some(Ok(json!(false)))),
                 case("mark_seen", json!({"cardKey": "c"}), "panel", refusal(), unknown_card()),
+                case("open_source", json!({"cardKey": "c"}), "panel", refusal(), unknown_card()),
                 case("set_show_idle", json!({"on": true}), "panel", Ok(Value::Null), done()),
                 case("set_show_subagents", json!({"on": true}), "settings", refusal(), done()),
                 case("set_show_hook_only", json!({"on": true}), "settings", refusal(), done()),

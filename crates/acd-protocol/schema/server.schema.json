@@ -36,6 +36,17 @@
         "machine_id": {
           "type": "string"
         },
+        "open": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OpenTarget"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where the user can open this agent in its source app. Absent when the\nsource cannot say, and from older daemons."
+        },
         "parent_title": {
           "default": null,
           "description": "The parent thread's title, for a subagent when known.",
@@ -266,6 +277,44 @@
         "sources"
       ],
       "type": "object"
+    },
+    "OpenTarget": {
+      "description": "A place in a source app that a client may open for the user. The client\nbuilds the link itself from these parts; a daemon never sends a URL.",
+      "oneOf": [
+        {
+          "description": "A T3 Code thread: `t3code://threads/<environment_id>/<thread_id>`.",
+          "properties": {
+            "environment_id": {
+              "type": "string"
+            },
+            "thread_id": {
+              "type": "string"
+            },
+            "type": {
+              "const": "t3_thread",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "environment_id",
+            "thread_id"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "unknown",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Outcome": {
       "enum": [

@@ -3,6 +3,7 @@
   import { since } from "../lib/format";
   import { isMobile } from "../lib/platform";
   import { age, toolName, typeTag } from "../lib/panel";
+  import { canOpenSource } from "../lib/keys";
   import AnswerBox from "./AnswerBox.svelte";
   import UndoBar from "./UndoBar.svelte";
 
@@ -20,6 +21,7 @@
     onarm = () => {},
     onreply = () => {},
     onmarkseen = () => {},
+    onopen = () => {},
     onanswer = () => {},
   }: {
     card: CardView;
@@ -33,6 +35,7 @@
     oncancel: (actionId: string) => void;
     onreply?: () => void;
     onmarkseen?: () => void;
+    onopen?: () => void;
     onanswer?: () => void;
   } = $props();
 
@@ -214,8 +217,9 @@
     <div class="readonly">{readonlyLabel}</div>
   {/if}
 
-  {#if card.live && (card.can_reply || card.can_mark_seen)}
+  {#if card.live && (card.can_reply || card.can_mark_seen || canOpenSource(card))}
     <div class="more-actions">
+      {#if canOpenSource(card)}<button class="ghost" onclick={onopen}><kbd>O</kbd> Open in T3</button>{/if}
       {#if card.can_reply}<button class="ghost" onclick={onreply}><kbd>R</kbd> Reply</button>{/if}
       {#if card.can_mark_seen}<button class="ghost" onclick={onmarkseen}><kbd>E</kbd> Mark seen</button>{/if}
     </div>
