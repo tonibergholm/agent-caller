@@ -1960,7 +1960,7 @@ async fn a_background_task_waiting_on_the_user_needs_you_without_a_request() {
 #[tokio::test]
 async fn agents_get_a_t3_thread_link_from_the_environment_id() {
     let fake = FakeT3::start().await;
-    fake.set_environment_id("env-1");
+    fake.set_environment_id(Some("env-1"));
     fake.put_thread(root("a", "running"));
     let r = rig(fake).await;
     until("a linked", || agent(&r, "a")?.open).await;
@@ -1968,6 +1968,10 @@ async fn agents_get_a_t3_thread_link_from_the_environment_id() {
         agent(&r, "a").unwrap().open,
         Some(acd_protocol::OpenTarget::T3Thread { environment_id: "env-1".into(), thread_id: "a".into() })
     );
+    // A T3 on the same URL that no longer answers: the old link goes.
+    r.fake.set_environment_id(None);
+    r.fake.drop_connections();
+    until("link dropped", || (agent(&r, "a")?.open.is_none()).then_some(())).await;
 
     let fake = FakeT3::start().await;
     fake.put_thread(root("b", "running"));

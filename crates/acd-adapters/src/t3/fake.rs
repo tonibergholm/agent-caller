@@ -884,9 +884,10 @@ impl FakeT3 {
         self.shared.lock().reject = r;
     }
 
-    /// Makes `server.getConfig` report this environment id.
-    pub fn set_environment_id(&self, id: &str) {
-        self.shared.lock().environment_id = Some(id.to_owned());
+    /// Makes `server.getConfig` report this environment id, or answer like an
+    /// older T3 (`None`).
+    pub fn set_environment_id(&self, id: Option<&str>) {
+        self.shared.lock().environment_id = id.map(str::to_owned);
     }
 
     /// Shell `thread.updated`.

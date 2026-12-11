@@ -525,6 +525,8 @@ impl Reconciler {
         *self.shared.conn.lock().expect("conn") = Some(conn.clone());
         self.shell_seen = false;
         self.shell_synced = false;
+        // Another T3 may answer on this URL now: links wait for its id.
+        self.environment_id = None;
         let mut payload = json!({"requestCompletionMarker": true});
         if let Some(c) = self.shell_cursor {
             payload["afterSequence"] = json!(c);
@@ -604,9 +606,13 @@ impl Reconciler {
             && self.environment_id.as_deref() != Some(id.as_str())
         {
             self.environment_id = Some(id);
-            let ids: Vec<String> = self.threads.keys().cloned().collect();
-            for id in ids {
-                self.upsert(&id);
+            // Before the shell has synchronized, thread state is stale; the
+            // `synchronized` handler re-upserts every thread anyway.
+            if self.shell_synced {
+                let ids: Vec<String> = self.threads.keys().cloned().collect();
+                for id in ids {
+                    self.upsert(&id);
+                }
             }
         }
         let (answered, degraded) = self.shared.mailbox.take();
@@ -1085,9 +1091,9 @@ impl Reconciler {
                 if obs.role == AgentRole::Subagent {
                     obs.parent_title = parent_title;
                 }
-                obs.open = environment.map(|environment_id| acd_protocol::OpenTarget::T3Thread {
-                    environment_id,
-                    thread_id: s.id.clone(),
+                // Ids past 128 bytes are not passed on (agent budget, PROTOCOL.md §1).
+                obs.open = environment.filter(|_| s.id.len() <= 128).map(|environment_id| {
+                    acd_protocol::OpenTarget::T3Thread { environment_id, thread_id: s.id.clone() }
                 });
                 obs
             }
