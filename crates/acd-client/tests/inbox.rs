@@ -518,8 +518,8 @@ async fn start_after_import_keeps_the_imported_connection_handle() {
 
 /// The request id of the next `RequestOpened` event.
 async fn next_opened_id(events: &mut tokio::sync::broadcast::Receiver<InboxEvent>) -> String {
-    let InboxEvent::RequestOpened { request_id, .. } =
-        tokio::time::timeout(Duration::from_secs(15), events.recv()).await.expect("an event").unwrap();
+    let event = tokio::time::timeout(Duration::from_secs(15), events.recv()).await.expect("an event").unwrap();
+    let InboxEvent::RequestOpened { request_id, .. } = event else { panic!("{event:?}") };
     request_id
 }
 #[tokio::test]
@@ -2790,4 +2790,40 @@ async fn a_late_refusal_keeps_the_resolution_notice() {
     let frame = answer_frame(&f).await;
     c.send(serde_json::json!({"type":"result","id":frame["id"],"ok":false,"error":{"code":"request_gone","message":"gone"}})).await;
     notice_until(&ib, NOTICE_ANSWERED_ELSEWHERE).await;
+}
+
+/// A T3 input wait (needs you, no request) notifies once, without the
+/// source's reason text (a notification holds no detail); replaying the same update or a reconnect snapshot does not
+/// notify again, and ordinary background work never does.
+#[tokio::test]
+async fn an_input_wait_notifies_once() {
+    let (f, c, ib) = setup().await;
+    let mut events = ib.events();
+    let mut busy = working_agent("w");
+    busy["title"] = "soak".into();
+    c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":2,"agent":busy})).await;
+    let mut wait = working_agent("w");
+    wait["title"] = "deploy".into();
+    wait["state"] = "needs_you".into();
+    wait["state_since"] = "2026-10-08T00:05:00.000Z".into();
+    wait["waiting_on"] = "gcloud auth login".into();
+    c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":3,"agent":wait.clone()})).await;
+    let event = tokio::time::timeout(Duration::from_secs(5), events.recv()).await.expect("an event").unwrap();
+    assert_eq!(
+        event,
+        InboxEvent::InputWait {
+            machine_key: "m1".into(),
+            machine_name: "Box".into(),
+            agent_title: "deploy".into(),
+        }
+    );
+    c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":4,"agent":wait.clone()})).await;
+    c.close(1001).await;
+    let c2 = f.next_connection().await;
+    c2.send(serde_json::json!({"type":"snapshot","epoch":"e1","seq":4,"agents":[pending_agent(), wait]})).await;
+    // A request opened afterwards is the next event: nothing came in between.
+    let mut pending = pending_agent()["pending"].clone();
+    pending["id"] = "r9".into();
+    c2.send(serde_json::json!({"type":"request.opened","epoch":"e1","seq":5,"request":pending})).await;
+    assert_eq!(next_opened_id(&mut events).await, "r9");
 }

@@ -302,6 +302,13 @@ pub enum InboxEvent {
         request_title: String,
         request_id: String,
     },
+    /// An agent needs the user with nothing to answer here (a T3 input
+    /// wait). Carries no reason text: a notification holds no detail (D12).
+    InputWait {
+        machine_key: String,
+        machine_name: String,
+        agent_title: String,
+    },
 }
 
 /// How many action outcomes the broadcast holds before a slow receiver lags.
@@ -1169,6 +1176,30 @@ impl Inbox {
                         agent_title,
                         request_title: req.title,
                         request_id: req.id,
+                    });
+                }
+            }
+            conn::MachineEvent::Waiting { agent_id } => {
+                let machine = inner.machines.iter().find(|m| m.entry.key == key).unwrap();
+                let machine_name = machine.entry.name.clone();
+                let state = machine.handle.as_ref().unwrap().state();
+                let state = state.borrow();
+                let machine_id = state.session.machine.as_ref().map(|m| m.id.clone()).unwrap_or_else(|| key.to_owned());
+                // The session holds the cleaned agent.
+                let wait = state.session.agents.get(&agent_id).filter(|a| {
+                    let hidden = !inner.settings.show_subagents && a.role == acd_protocol::AgentRole::Subagent;
+                    a.waiting_on.is_some() && !hidden
+                }).map(|a| (a.title.clone(), a.state_since));
+                drop(state);
+                // Keyed like a request, by when the agent began needing the user,
+                // so a replay or a reconnect never notifies the same wait twice.
+                if let Some((agent_title, since)) = wait
+                    && inner.notified.admit(key, machine_id, format!("wait:{agent_id}"), since, Instant::now())
+                {
+                    let _ = self.events_tx.send(InboxEvent::InputWait {
+                        machine_key: key.to_owned(),
+                        machine_name,
+                        agent_title,
                     });
                 }
             }

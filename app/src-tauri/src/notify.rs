@@ -60,16 +60,15 @@ pub async fn request_notification_authorization() -> Authorization {
 }
 
 pub fn text(e: &InboxEvent) -> (String, String) {
-    let InboxEvent::RequestOpened {
-        machine_name,
-        agent_title,
-        request_title,
-        ..
-    } = e;
-    (
-        format!("{agent_title} on {machine_name}"),
-        request_title.clone(),
-    )
+    match e {
+        InboxEvent::RequestOpened { machine_name, agent_title, request_title, .. } => {
+            (format!("{agent_title} on {machine_name}"), request_title.clone())
+        }
+        // No reason text: it is the source's and may hold a command (D12).
+        InboxEvent::InputWait { machine_name, agent_title, .. } => {
+            (format!("{agent_title} on {machine_name}"), "Waiting on you".to_owned())
+        }
+    }
 }
 
 pub async fn run(app: AppHandle, mut events: broadcast::Receiver<InboxEvent>) {
@@ -259,5 +258,11 @@ mod tests {
             text(&e),
             ("api refactor on devbox".to_string(), "Bash".to_string())
         );
+        let w = InboxEvent::InputWait {
+            machine_key: "m".into(),
+            machine_name: "devbox".into(),
+            agent_title: "deploy".into(),
+        };
+        assert_eq!(text(&w), ("deploy on devbox".to_string(), "Waiting on you".to_string()));
     }
 }
