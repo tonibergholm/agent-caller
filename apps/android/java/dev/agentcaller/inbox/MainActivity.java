@@ -297,6 +297,10 @@ public class MainActivity extends Activity {
             if (!m.isNull("problem")) {
                 machines.addView(text(m.getString("problem"), 12, false));
             }
+            JSONArray notes = m.optJSONArray("notes");
+            for (int n = 0; notes != null && n < notes.length(); n++) {
+                machines.addView(text(notes.getString(n), 12, false));
+            }
         }
         cards.removeAllViews();
         JSONArray cardRows = view.getJSONArray("cards");
