@@ -132,6 +132,9 @@ public class MainActivity extends Activity {
 
     private void buildLayout() {
         ScrollView scroll = new ScrollView(this);
+        // Android 15+ draws a targetSdk 35+ app edge to edge: pad for the system
+        // bars and the keyboard (adjustResize no longer shrinks the window).
+        scroll.setFitsSystemWindows(true);
         LinearLayout root = column();
         root.setPadding(dp(16), dp(16), dp(16), dp(32));
         scroll.addView(root);

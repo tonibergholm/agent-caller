@@ -4,9 +4,9 @@ A foreground inbox for the agent-caller daemon (`acd`) on Android, reached over
 Tailscale. Roadmap cut-line item, first milestone of
 [the feasibility study](research/2026-11-03-windows-android-feasibility.md)
 (section E, step 3). **Status: CI builds the debug APK with a real NDK and
-starts it on an API 30 x86_64 emulator, up to its first screen; it also
-reached that screen once on an arm64 tablet. It has not been paired or used
-against a daemon.** Read
+starts it on an API 36 x86_64 emulator, up to its first screen; an earlier
+build also reached that screen once on an arm64 tablet. It has not been
+paired or used against a daemon.** Android 14 (API 34) or later. Read
 [What was not verified](#what-was-not-verified) before relying on any of it.
 
 Scope: pair a machine by pasting the `acd://` line from `acd pair` (a QR code
@@ -94,7 +94,7 @@ ANDROID_NDK_HOME=/path/to/ndk just android-apk
 
 That path sets the NDK's clang as compiler and linker for both targets. CI's
 `android-apk` job builds it this way on every push and starts the result on
-an API 30 emulator with `apps/android/emulator-smoke.sh`: the native library
+an API 36 emulator (the `targetSdk`) with `apps/android/emulator-smoke.sh`: the native library
 loads and initializes and the first screen shows "No machine paired yet."; a
 start error, a crash or a dead process fails it. The window hierarchy (the app
 is `FLAG_SECURE`, so screenshots are blank) and the log are a job artifact. To run
@@ -113,13 +113,21 @@ untested); `aapt package` and `aapt add` (manifest, `classes.dex`, the two
 repository, and no release signing is set up). The version name is the crate
 version, kept in step with the workspace by `scripts/check-version.sh`.
 
-Manifest: `minSdk` 23 (`KeyGenParameterSpec`, AES-GCM in the Keystore),
-`targetSdk` 28, only the `INTERNET` permission, `allowBackup=false`,
-`usesCleartextTraffic=false`. `targetSdk` is 28 and not 23 because newer
-Android releases refuse to install apps that target very old API levels. A
-Play-Store-grade target (current API level) needs a matching `android.jar` and
-is a follow-up. The window is `FLAG_SECURE`, so the pairing line stays out of
-screenshots and the recents screen.
+Manifest: `minSdk` 34, `targetSdk` 36, only the `INTERNET` permission,
+`allowBackup=false`, `usesCleartextTraffic=false`. `minSdk` 34 (Android 14) is
+the oldest Android that still gets security updates: the app holds machine
+pairing secrets and answers agents' permission requests, so unpatched
+versions are out. Raise it as Android drops versions from its security
+bulletins. `targetSdk` 36 is the current Play target. 37 is not yet: an app
+that targets Android 17 cannot reach the local network until the user grants
+`ACCESS_LOCAL_NETWORK`, and whether Tailscale's `100.64.0.0/10` counts as
+local network needs an Android 17 phone on a tailnet to find out. The Java
+compiles against the API 23 `android.jar`, which only narrows the API it can
+call; `build-apk.sh` uses the `minSdk` for the NDK API level, the dex and the
+signature (v3 only). The window is `FLAG_SECURE`, so the pairing line stays out
+of screenshots and the recents screen. Android 15 and later draw an app that
+targets 35 or later edge to edge; the scroll view sets `fitsSystemWindows`, so
+it pads for the status and navigation bars and the keyboard.
 
 ### The stand-in sysroot (`tools/sandbox-ndk.sh`)
 
@@ -145,8 +153,7 @@ bionic**: every name is one I recognise as a bionic export, and none is
 glibc-specific, but that is judgement, not a check. A new dependency that needs
 another symbol fails the link with `undefined symbol`; add it to the list.
 `getrandom` (bionic API 28) and `gettid` are weak imports in the linked
-library; on Android 6 to 8 the library depends on the callers handling a
-missing `getrandom`, which was not verified.
+library; every supported Android (14 and later) has both.
 
 ## Secrets
 
@@ -244,7 +251,12 @@ Fail closed, all tested:
 The Keystore key is not bound to user authentication. A device with a
 compromised OS or root can use the key while the app's data is readable; the
 wrap protects against backups, file exfiltration and other apps, not against
-code running as the app. `allowBackup=false` keeps the files out of backups.
+code running as the app. `allowBackup=false` keeps the files out of cloud
+backups. A device-to-device transfer (a new phone set up from the old one)
+still copies them, because the app targets Android 12 or later; the key stays
+in the old phone's Keystore, so the copy does not open and the machine shows
+the "cannot be read here" message above until it is removed and paired again.
+Not checked on a device.
 
 ## Test plan (no device, no emulator)
 
@@ -342,16 +354,16 @@ In the sandbox, 2026-11-04:
 ## What was not verified
 
 - **Running on Android beyond the first screen.** CI's `android-apk` job
-  installs the APK on an API 30 x86_64 emulator. There the `x86_64` library
+  installs the APK on an API 36 x86_64 emulator. There the `x86_64` library
   loads under bionic, `Native.init` succeeds, and the activity draws "No
   machine paired yet." (`emulator-smoke.sh`). The `arm64-v8a` library was
   checked once by hand (2026-12-11): the same CI APK installed on an arm64
   tablet with Android 14 (API 34), launched, and drew "No machine paired yet."
-  with no crash or link error in the log. The install needed a tap on the
-  tablet: Android 14 warns that the app was built for an older version
-  (`targetSdk` 28, see the manifest note above). CI cannot repeat that, because
+  with no crash or link error in the log. That build had `targetSdk` 28, and
+  the install needed a tap on the tablet: Android 14 warned that the app was
+  built for an older version. CI cannot repeat the arm64 check, because
   GitHub's arm64 Linux runners have no `/dev/kvm` for an emulator. Not
-  verified: other API levels, the Keystore key being created and used, the 16
+  verified: API 35 and 37, the Keystore key being created and used, the 16
   KiB alignment on a 16 KiB-page device, and the sandbox's stand-in link
   against the real bionic ABI (CI links with the real NDK).
 - The Keystore: `KeystoreCipher` compiles against the API 23 `android.jar` and
@@ -374,12 +386,15 @@ In the sandbox, 2026-11-04:
 - `model.rs` re-checks `card.live` although the client's `answerable` already
   includes it. Removing that check is not caught by a test; it is kept as an
   intentional redundant guard.
-- Android 6 to 8 (`getrandom` weak import), screen sizes, dark mode, rotation
-  (the activity handles `configChanges` itself and redraws from the model).
+- Edge to edge: on the API 36 emulator the first screen sits below the status
+  bar. The navigation bar and keyboard padding were not checked.
+- Screen sizes, dark mode, rotation (the activity handles `configChanges`
+  itself and redraws from the model).
 - `Remove`, `Mark seen` and `Undo` buttons were never tapped; the answer path is
   tested at the bridge level for refusals only (there is no daemon in the unit
   tests), not for a successful answer.
-- Play Store requirements (target API level, 64-bit, signing).
+- Play Store requirements (64-bit, signing, 16 KiB pages for a `targetSdk` 35
+  or later app).
 
 ## Follow-ups
 
@@ -388,8 +403,10 @@ In the sandbox, 2026-11-04:
   relaunch, daemon stopped).
 - CI does not run `jvm-test.sh` (the JNI exports on a host JVM); run it with
   `just android-test`.
-- A Gradle or Tauri-mobile build once `dl.google.com` is reachable, for a
-  current target SDK, Kotlin, AndroidX and proper resources/icon.
+- `targetSdk` 37: request `ACCESS_LOCAL_NETWORK` if Android 17 treats
+  Tailscale addresses as local network, after a check on an Android 17 phone.
+- A Gradle or Tauri-mobile build once `dl.google.com` is reachable, for
+  Kotlin, AndroidX and proper resources/icon.
 - A QR scanner (CameraX or ML Kit) feeding the same `importPairing`.
 - FCM wake-up after the relay lands (feasibility doc, section D).
 
