@@ -62,6 +62,8 @@ pub struct MachineState {
 #[derive(Clone, Debug, PartialEq)]
 pub enum MachineEvent {
     Opened(acd_protocol::Request),
+    /// An agent started waiting on the user without a request (`waiting_on`).
+    Waiting { agent_id: String },
     Resolved {
         request_id: String,
         agent_id: String,
@@ -463,10 +465,24 @@ async fn serve(
                     acd_protocol::ServerMessage::Error { code, .. } => tracing::warn!(?code, "daemon error"),
                     acd_protocol::ServerMessage::Pong { .. } => {},
                     other => {
+                        // An agent that starts waiting on the user without a request
+                        // (T3 input wait): a new `waiting_on`, not a replay of the same
+                        // one, and not a wait coming back after a source outage
+                        // (`unknown`), which notifies no more than a snapshot does.
+                        let waits = match &other {
+                            acd_protocol::ServerMessage::AgentUpdated { agent, .. } => {
+                                let before = session.agents.get(&agent.id);
+                                agent.waiting_on.as_ref()
+                                    .filter(|w| before.and_then(|a| a.waiting_on.as_ref()) != Some(*w))
+                                    .filter(|_| before.is_none_or(|a| a.state != acd_protocol::AgentState::Unknown))
+                                    .map(|_| agent.id.clone())
+                            }
+                            _ => None,
+                        };
                         let applied = session.apply(&other);
                         match applied {
                             Applied::Resync(why) => return End::Resync(why),
-                            Applied::Changed => { let status = if session.ready() { MachineStatus::Online } else { MachineStatus::Syncing }; state.send_replace(MachineState { instance, status, session: session.clone(), conn_gen: generation }); },
+                            Applied::Changed => { let status = if session.ready() { MachineStatus::Online } else { MachineStatus::Syncing }; state.send_replace(MachineState { instance, status, session: session.clone(), conn_gen: generation }); if let Some(agent_id) = waits { let _ = events.send((instance, MachineEvent::Waiting { agent_id })); } },
                             Applied::Opened(req) => { state.send_replace(MachineState { instance, status: if session.ready() { MachineStatus::Online } else { MachineStatus::Syncing }, session: session.clone(), conn_gen: generation }); let _ = events.send((instance, MachineEvent::Opened(req))); },
                             Applied::Resolved { request_id, agent_id, by, option_id, reason, message, answer_id } => { let _ = events.send((instance, MachineEvent::Resolved { request_id, agent_id, by, option_id, reason, message, mine: answer_id.map(|a| commands.answered(&a)) })); },
                             Applied::Ignored => {}

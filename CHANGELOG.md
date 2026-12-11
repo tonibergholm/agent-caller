@@ -13,6 +13,9 @@ config and the `acd/1` protocol may change without a major version bump.
   `server.getConfig` and the thread id), and the Mac card offers "Open in T3"
   (`O`), which opens `t3code://threads/<environment>/<thread>`. The app builds
   the link itself; a daemon never sends a URL.
+- A desktop notification when an agent starts waiting on you without a
+  request (a T3 input wait): "<agent> on <machine>: Waiting on you". The
+  reason stays on the card, not in the notification.
 
 - Evidence beside the decision: a `Bash` permission from the Claude or Codex
   hooks carries `Request.evidence` (`command` with the hook's `cwd`), and the

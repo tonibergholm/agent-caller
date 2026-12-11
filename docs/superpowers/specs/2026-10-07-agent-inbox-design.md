@@ -1752,7 +1752,11 @@ stays visible and counted, with the read-only "Answer in terminal" card.
   works because pre-delivery errors are not cached (§7.4).
 
 **Notifications.** A macOS notification is posted on `request.opened`
-while the panel is closed.
+while the panel is closed, and when an agent starts needing the user with
+no request (`waiting_on` newly set, a T3 input wait) as "Waiting on you",
+without the reason text (D12). Both share the dedupe and the per-machine
+rate limit; a snapshot after a reconnect notifies neither, and nor does a
+wait that comes back after a source outage (the agent was `unknown`).
 
 **Offline machines.**
 - Cards stay visible but greyed out and read-only, with an

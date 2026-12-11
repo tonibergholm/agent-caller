@@ -315,6 +315,8 @@ async fn run_case(ops: Vec<Op>) -> Result<(), TestCaseError> {
                         return;
                     }
                 }
+                // This model checks request notifications only.
+                Ok(InboxEvent::InputWait { .. }) => {}
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
                 Err(_) => return,
             }

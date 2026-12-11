@@ -155,7 +155,7 @@ async fn client_loop(
                 EpochChange::First => {}
             },
             MachineEvent::ConnectionEnded { .. } => Metrics::inc(&m.connection_ends),
-            MachineEvent::Ready { .. } => {}
+            MachineEvent::Ready { .. } | MachineEvent::Waiting { .. } => {}
         }
         if last_prune.elapsed() > Duration::from_secs(30) {
             last_prune = Instant::now();
