@@ -45,6 +45,15 @@ if [ -z "$ready" ]; then
   echo "the inbox did not reach its first screen ($ui)" >&2
   exit 1
 fi
+# Android 15+ draws a targetSdk 35+ app edge to edge: the first screen must start
+# below the action bar, not under it. Bounds in the dump read "[x1,y1][x2,y2]".
+bounds() { grep -o "<node [^>]*$1[^>]*>" "$ui" | head -1 | sed -n 's/.*bounds="\[[0-9]*,\([0-9]*\)\]\[[0-9]*,\([0-9]*\)\]".*/\1 \2/p'; }
+text_top=$(bounds 'text="No machine paired yet\.' | cut -d' ' -f1)
+bar_bottom=$(bounds 'id/action_bar_container"' | cut -d' ' -f2)
+if [ -z "$text_top" ] || [ -z "$bar_bottom" ] || [ "$text_top" -lt "$bar_bottom" ]; then
+  echo "the first screen is drawn under the action bar (text top ${text_top:-?}, bar bottom ${bar_bottom:-?}; $ui)" >&2
+  exit 1
+fi
 pid=$(adb shell pidof "$pkg" | tr -d '\r')
 [ -n "$pid" ] || { echo "the inbox is not running after start" >&2; exit 1; }
 echo "the inbox started and drew its first screen (pid $pid); window: $ui"

@@ -87,7 +87,7 @@ adb install apps/android/build/agent-caller-debug.apk
 ```
 
 The APK is signed with a throwaway debug key created in
-`apps/android/build/`. `minSdk` is 23. Install Tailscale on the phone and
+`apps/android/build/`. `minSdk` is 34 (Android 14). Install Tailscale on the phone and
 pair by pasting the line.
 
 Limits: the iOS README records a debug build checked on one iPhone; no

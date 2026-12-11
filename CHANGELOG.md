@@ -74,6 +74,13 @@ config and the `acd/1` protocol may change without a major version bump.
   you talk or the screen is locked). Speech stops when you press the hold key,
   lock the screen, turn voice off or quit.
 
+### Changed
+
+- Android: the app needs Android 14 or later (`minSdk` 34, the oldest Android
+  with security updates) and targets Android 16 (`targetSdk` 36), so Android
+  no longer warns that it was built for an older version. It draws below the
+  system bars on Android 15 and later.
+
 ### Security
 
 Fixes from the 2026-11-20 security audit.
