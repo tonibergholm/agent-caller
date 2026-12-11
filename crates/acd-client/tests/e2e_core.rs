@@ -393,7 +393,7 @@ async fn the_answering_inbox_sees_confirmed_and_another_inbox_sees_answered_else
     mine.pick("m1/a1", &request_id, "allow", 1).unwrap();
     wait_view(&other, "claimed", |v| card(v, "m1/a1").is_some_and(|c| c.busy)).await;
     // A losing claim racing the resolution is covered against a scripted peer
-    // in tests/inbox.rs (a_confirmation_before_the_result_waits_for_it).
+    // in tests/inbox.rs (a_confirmation_before_a_losing_result_is_corrected).
     fake.open_gate();
     wait_until("adapter delivery", || d.fake.delivered().len() == 1).await;
     for i in [&mine, &other] {
@@ -450,26 +450,4 @@ async fn evidence_reaches_a_remote_inbox_and_a_request_without_it_is_unchanged()
     let without = card(&v, "m1/a2").unwrap();
     assert_eq!(without.agent.pending.as_ref().unwrap().evidence, vec![]);
     assert_eq!(with.selectable_options, without.selectable_options);
-}
-
-/// The source can confirm before the answering inbox has its result: the
-/// notice waits for that result instead of guessing.
-#[tokio::test]
-async fn a_confirmation_that_beats_the_result_still_reads_confirmed() {
-    let fake = FakeAdapter::gated();
-    let d = common::daemon_with(fake.clone()).await;
-    let inbox = inbox(&d);
-    let request_id = observe_pending(&d.core, "a1", "k1");
-    wait_view(&inbox, "answerable request", |v| card(v, "m1/a1").is_some_and(|c| c.answerable)).await;
-    inbox.pick("m1/a1", &request_id, "allow", 1).unwrap();
-    wait_view(&inbox, "claimed by the daemon", |v| {
-        card(v, "m1/a1").is_some_and(|c| c.agent.pending.as_ref().is_some_and(|p| p.status == RequestStatus::Answering))
-    })
-    .await;
-    d.core.observe(Observation::RequestEndedById { request_id, by: ResolvedBy::Inbox });
-    wait_view(&inbox, "resolved", |v| card(v, "m1/a1").is_some_and(|c| c.agent.pending.is_none())).await;
-    assert_eq!(card(&inbox.view().borrow(), "m1/a1").unwrap().notice, None, "no guess before the result");
-    fake.open_gate();
-    wait_view(&inbox, "confirmed", |v| notice_is(v, acd_client::view::NOTICE_CONFIRMED)).await;
-    assert_eq!(d.fake.delivered().len(), 1);
 }

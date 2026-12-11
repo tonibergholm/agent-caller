@@ -132,3 +132,20 @@ fn changed_evidence_raises_the_revision() {
     assert_eq!(rev(&r), 2);
     assert_eq!(r.agent("a1").unwrap().pending.as_ref().unwrap().evidence, ev("/b"));
 }
+
+/// `waiting_on` says why an agent with nothing to answer needs the user: a
+/// request replaces it, and an upsert never sets it beside one.
+#[test]
+fn waiting_on_never_sits_beside_a_request() {
+    let mut r = Registry::new("m".into());
+    let mut a = agent_obs("a1");
+    a.state = AgentState::NeedsYou;
+    a.waiting_on = Some("sign in".into());
+    r.apply(Observation::AgentUpsert(a.clone()));
+    assert_eq!(r.agent("a1").unwrap().waiting_on.as_deref(), Some("sign in"));
+    r.apply(Observation::RequestSeen(permission_obs("a1", "k1")));
+    assert_eq!(r.agent("a1").unwrap().waiting_on, None, "the request replaces it");
+    r.apply(Observation::AgentUpsert(a));
+    let agent = r.agent("a1").unwrap();
+    assert!(agent.pending.is_some() && agent.waiting_on.is_none());
+}

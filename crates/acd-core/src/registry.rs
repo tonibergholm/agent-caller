@@ -646,6 +646,8 @@ impl Registry {
             ),
             None => (None, now),
         };
+        // Only for an agent with nothing to answer (PROTOCOL.md §6.2).
+        let waiting_on = o.waiting_on.filter(|_| pending.is_none());
         let agent = Agent {
             id: o.id.clone(),
             machine_id: self.machine_id.clone(),
@@ -663,7 +665,7 @@ impl Registry {
             role: o.role,
             parent_title: o.parent_title,
             incarnation: self.incarnations.get(&o.id).cloned(),
-            waiting_on: o.waiting_on,
+            waiting_on,
         };
         if self.agents.get(&o.id) == Some(&agent) {
             return vec![];
@@ -784,6 +786,7 @@ impl Registry {
             a.state_since = Utc::now();
         }
         a.pending = Some(req.clone());
+        a.waiting_on = None;
         out.push(Change::RequestOpened(req));
         out.push(Change::AgentUpdated(a.clone()));
         out

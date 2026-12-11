@@ -290,18 +290,15 @@ enum Sent {
     Delivered,
     /// The result was lost: whose answer `by: inbox` confirmed is unknown.
     Uncertain,
-    /// Resolved `by: inbox` before the command's result arrived: the notice
-    /// for this card waits for that result.
-    ResolvedFirst { card_key: String },
 }
 
-/// Whether this inbox's answer was delivered: `None` when its result was
-/// lost, so nobody can say whose answer the source confirmed.
+/// Whether this inbox's answer is the one confirmed: `None` when its result
+/// was lost. An answer still in flight counts as this inbox's; if its result
+/// then says it lost the claim, that result's notice replaces this one.
 fn sent_delivered(s: &Sent) -> Option<bool> {
     match s {
-        Sent::Delivered => Some(true),
+        Sent::Delivered | Sent::InFlight => Some(true),
         Sent::Uncertain => None,
-        Sent::InFlight | Sent::ResolvedFirst { .. } => Some(false),
     }
 }
 
@@ -314,6 +311,7 @@ struct Inner {
     /// command goes out until the request resolves. Only the inbox whose
     /// command returned `delivered` holds the claim (first answer wins), so
     /// that result, not the option, says whose answer `by: inbox` confirmed.
+    /// In memory only: after a restart a confirmation reads as another's.
     sent: HashMap<(String, String), Sent>,
     notices: HashMap<String, (Notice, Instant)>,
     #[allow(dead_code)] // Reserved for the notification state added by Task 11.
@@ -1035,17 +1033,7 @@ impl Inbox {
         self.view_tx.send_replace(v);
     }
     async fn fire_due(self: &Arc<Self>) {
-        // Each card is reserved under the lock that ends its countdown, so no
-        // pick can slip in before the command is on its way (one answer per
-        // card); every exit below releases it.
-        let due = {
-            let mut inner = self.inner.lock().unwrap();
-            let due = inner.actions.due(Instant::now());
-            for a in &due {
-                inner.busy.insert(a.card_key.clone());
-            }
-            due
-        };
+        let due = { self.inner.lock().unwrap().actions.due(Instant::now()) };
         for action in due {
             // The countdown ended: `cancel(id)` can no longer stop it.
             #[cfg(feature = "testing")]
@@ -1065,12 +1053,10 @@ impl Inbox {
                 })
             };
             let Some((handle, state)) = data else {
-                self.inner.lock().unwrap().busy.remove(&action.card_key);
                 self.not_sent(&action, NotSentReason::Offline).await;
                 continue;
             };
             if let Err(reason) = check_reason(&action, &state) {
-                self.inner.lock().unwrap().busy.remove(&action.card_key);
                 self.not_sent(&action, reason).await;
                 continue;
             }
@@ -1098,8 +1084,12 @@ impl Inbox {
                 }
                 _ => None,
             };
-            if let Some(k) = &sent {
-                self.inner.lock().unwrap().sent.insert(k.clone(), Sent::InFlight);
+            {
+                let mut inner = self.inner.lock().unwrap();
+                inner.busy.insert(action.card_key.clone());
+                if let Some(k) = &sent {
+                    inner.sent.insert(k.clone(), Sent::InFlight);
+                }
             }
             let ib = self.clone();
             tokio::spawn(async move {
@@ -1121,24 +1111,21 @@ impl Inbox {
                 }
                 let mut inner = ib.inner.lock().unwrap();
                 inner.busy.remove(&action.card_key);
-                let now_known = match out {
-                    Some(Outcome::Delivered) => Some(Sent::Delivered),
-                    Some(Outcome::Uncertain) => Some(Sent::Uncertain),
-                    _ => None,
-                };
-                let early = match (sent.as_ref().and_then(|k| inner.sent.remove(k)), now_known) {
-                    (Some(Sent::ResolvedFirst { card_key }), s) => Some((card_key, s)),
-                    (Some(_), Some(s)) => {
-                        inner.sent.insert(sent.clone().unwrap(), s);
-                        None
+                // Still recorded: the request has not resolved yet. Gone: the
+                // resolution came first and assumed this answer was the one.
+                let resolved = sent.as_ref().is_some_and(|k| inner.sent.remove(k).is_none());
+                if let Some(k) = sent.filter(|_| !resolved) {
+                    match out {
+                        Some(Outcome::Delivered) => _ = inner.sent.insert(k, Sent::Delivered),
+                        Some(Outcome::Uncertain) => _ = inner.sent.insert(k, Sent::Uncertain),
+                        _ => {}
                     }
-                    _ => None,
-                };
-                if let Some((card_key, s)) = early {
-                    // The resolution came first; this result says whose it was.
+                }
+                if resolved && matches!(out, Some(Outcome::Failed { .. } | Outcome::NotSent(_))) {
+                    // It lost the claim after all.
                     inner.notices.insert(
-                        card_key,
-                        (view::inbox_answer_notice(s.as_ref().map_or(Some(false), sent_delivered)), Instant::now() + ib.opts.timing.notice_ttl),
+                        action.card_key,
+                        (view::inbox_answer_notice(Some(false)), Instant::now() + ib.opts.timing.notice_ttl),
                     );
                 } else if let Some(out) = out
                     && let Some(n) = view::notice_for_outcome(&out)
@@ -1231,10 +1218,6 @@ impl Inbox {
                 let card_key = view::card_key(key, &agent_id, incarnation.as_deref());
                 let k = (key.to_owned(), request_id);
                 let n = match (by, inner.sent.remove(&k)) {
-                    (acd_protocol::ResolvedBy::Inbox, Some(Sent::InFlight)) => {
-                        inner.sent.insert(k, Sent::ResolvedFirst { card_key: card_key.clone() });
-                        None
-                    }
                     (acd_protocol::ResolvedBy::Inbox, Some(s)) => Some(view::inbox_answer_notice(sent_delivered(&s))),
                     (acd_protocol::ResolvedBy::Inbox, None) => Some(view::inbox_answer_notice(Some(false))),
                     _ => view::resolution_notice(by, reason, message.as_deref()),

@@ -501,7 +501,6 @@ test("command evidence puts the cwd on the command it belongs to", () => {
   const { container } = render(Card, props(bashCard([{ type: "command", command: "npm test\n&& npm run lint", cwd: "/srv/app" }])));
   const block = container.querySelector(".detail")!;
   expect(block.querySelector(".cwd")?.textContent).toBe("cwd/srv/app");
-  expect(cardSource).toMatch(/\.cwd-path \{[^}]*white-space: pre-wrap/);
   // The command is shown once, with every other argument, and the answers are unchanged.
   expect(block.textContent?.match(/npm test/g)?.length).toBe(1);
   expect(block.textContent).toContain('"timeout": 1000');

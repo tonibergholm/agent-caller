@@ -545,12 +545,15 @@ enough. The evidence per answer path:
   disappears from its projection.
 - **What a client shows.** `request.resolved {by: "inbox"}` says the source
   confirmed an inbox answer, not which client sent it. Only one claim can
-  deliver, so a client reads it as "confirmed" only when its own
-  `request.answer` for that request returned `delivered`, waiting for that
-  result if the resolution arrives first; otherwise it reads "answered from
-  another inbox". While the request is `answering`, a client shows the
-  answer as sent and waiting for confirmation, never as confirmed. `by:
-  "uncertain"` reads "not confirmed".
+  deliver, so a client reads it as "confirmed" when its own `request.answer`
+  for that request returned `delivered`, or is still in flight (a result
+  that then says the claim was lost turns it into "answered from another
+  inbox"). A client that sent nothing reads "answered from another inbox";
+  one whose result was lost reads "not confirmed". The record is in memory:
+  after a client restart, its own confirmed answer reads as another's. While
+  the request is `answering`, a client shows the answer as sent and waiting
+  for confirmation, never as confirmed. `by: "uncertain"` reads "not
+  confirmed".
 - **`external`.** The producer acknowledges the answer it fetched (§8).
   `applied` resolves `by: "inbox"`; `rejected` resolves `by: "agent"` with
   reason `rejected`; `failed`, an unacknowledged answer past its deadline

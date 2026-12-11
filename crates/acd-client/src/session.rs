@@ -117,7 +117,9 @@ fn clean_request(r: &mut Request) {
     // Evidence is only shown, never answered: an item that would need
     // escaping is not what the peer sent, so it is dropped, not altered.
     r.evidence.retain_mut(|e| match e {
-        acd_protocol::RequestEvidence::Command { command, cwd } => !clean(command) && !clean(cwd),
+        acd_protocol::RequestEvidence::Command { command, cwd } => {
+            !clean(command) && !clean(cwd) && !cwd.contains(['\n', '\t'])
+        }
         acd_protocol::RequestEvidence::Unknown => false,
     });
 }
@@ -612,6 +614,7 @@ mod tests {
             "raw_screen":null,"questions":null,"opened_at":"2026-10-08T00:00:00.000Z","options":[
             {"id":"a","label":"Yes","description":null,"effect":"allow"}],"evidence":[
             {"type":"command","command":"ls","cwd":"/srv/\u{202E}x"},
+            {"type":"command","command":"ls","cwd":"/srv\n/etc"},
             {"type":"command","command":"ls","cwd":"/srv"},
             {"type":"diff","path":"a.rs"}]})).unwrap();
         let Applied::Opened(r) = s.apply(&ServerMessage::RequestOpened { epoch: "e1".into(), seq: 2, request: req }) else { panic!() };

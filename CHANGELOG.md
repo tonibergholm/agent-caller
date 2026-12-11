@@ -18,9 +18,10 @@ config and the `acd/1` protocol may change without a major version bump.
   (`Agent.waiting_on`), with "Continue in T3" instead of an answer. Other
   background work stays working.
 - Honest delivery on cards: "Sent. Waiting for the agent to confirm." while a
-  request is answering, "Answer confirmed" only on the inbox whose answer the
+  request is answering, "Answer confirmed" on the inbox whose answer the
   source confirmed, "Answered from another inbox" on the others, and "Not
-  confirmed. Check the terminal." for an uncertain resolution.
+  confirmed. Check the terminal." when the resolution or this inbox's own
+  result is uncertain. An inbox takes one answer per card at a time.
 
 - Android, foreground inbox over Tailscale (`apps/android`, `docs/android.md`):
   pair by pasting the `acd pair` line, list the cards, answer with the same

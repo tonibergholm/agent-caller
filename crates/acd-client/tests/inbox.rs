@@ -2724,10 +2724,10 @@ async fn add_marker_agent(ib: &Inbox, c: &FakeConn, seq: u64) {
     view_until(ib, "a2", |v| v.cards.iter().any(|c| c.key == "m1/a2")).await;
 }
 
-/// `by: inbox` can beat this inbox's result. The result decides whose
-/// answer it was: delivered is this inbox's, a lost claim is another's.
+/// `by: inbox` can beat this inbox's result: it reads as this inbox's
+/// answer, and a result that says the claim was lost corrects it.
 #[tokio::test]
-async fn a_confirmation_before_the_result_waits_for_it() {
+async fn a_confirmation_before_a_losing_result_is_corrected() {
     for (result, expect) in [
         (serde_json::json!({"ok":true,"outcome":"delivered"}), NOTICE_CONFIRMED),
         (serde_json::json!({"ok":false,"error":{"code":"request_busy","message":"busy"}}), NOTICE_ANSWERED_BY_ANOTHER),
@@ -2738,7 +2738,7 @@ async fn a_confirmation_before_the_result_waits_for_it() {
         ib.expire_countdowns_for_test();
         let frame = answer_frame(&f).await;
         resolve_by_inbox_and_sync(&ib, &c, 3).await;
-        assert_eq!(notice_text(&ib), None, "no guess before the result");
+        assert_eq!(notice_text(&ib).as_deref(), Some(NOTICE_CONFIRMED));
         let mut r = result.clone();
         r["type"] = "result".into();
         r["id"] = frame["id"].clone();
@@ -2771,7 +2771,6 @@ async fn a_lost_result_reads_not_confirmed_in_either_order() {
         answer_frame(&f).await;
         if resolution_first {
             resolve_by_inbox_and_sync(&ib, &c, 3).await;
-            assert_eq!(notice_text(&ib), None, "no guess before the result");
         }
         // Same epoch, but the command is too old to resend: Uncertain.
         c.close(1001).await;
