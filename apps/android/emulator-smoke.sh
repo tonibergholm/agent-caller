@@ -24,7 +24,9 @@ adb shell am start -W -n "$pkg/.MainActivity"
 ready=
 for _ in $(seq 1 30); do
   sleep 2
-  adb exec-out uiautomator dump /dev/tty 2>/dev/null | sed 's/UI hierchary dumped to.*//' > "$ui" || true
+  # To a device file, then back: `exec-out` has no terminal for /dev/tty.
+  adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1 || true
+  adb exec-out cat /data/local/tmp/ui.xml > "$ui" 2>/dev/null || true
   if grep -q "Cannot start" "$ui"; then break; fi
   if grep -q "No machine paired yet" "$ui"; then ready=1; break; fi
 done
