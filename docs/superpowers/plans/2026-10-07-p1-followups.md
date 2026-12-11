@@ -265,8 +265,10 @@ and `-local.md`). Core 1 to 8 and local F1 to F5 are fixed.
   rare for the slice: a pick that lands in the microseconds between a
   countdown ending and `busy` being set; a Reply and an answer sharing one
   `busy` entry; a re-paired endpoint whose restarted daemon reuses a request
-  id (records are cleared on a new epoch, not on a new handle). A daemon-side
-  "answered by client X" field on `request.resolved` would remove all three.
+  id (records are cleared on a new epoch, not on a new handle); a terminal
+  answer during flight followed by a lost result reads "Not confirmed. Check
+  the terminal." instead of "Answered in the terminal". A daemon-side
+  "answered by client X" field on `request.resolved` would remove them all.
 
 ## Mac app
 
