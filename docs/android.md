@@ -25,6 +25,7 @@ voice. The app is only live while it is on screen.
 | `apps/android/src/jni_glue.rs` | JNI exports (strings in, JSON out, no logging, panics caught) and the Keystore cipher behind `KeyWrap`. |
 | `apps/android/java/` | `MainActivity` (draws the model), `KeystoreCipher` (Android Keystore AES-GCM), `Native` (the JNI declarations). |
 | `apps/android/build-apk.sh` | Debug APK build. |
+| `apps/android/emulator-smoke.sh` | Installs the APK on a running emulator or device and checks it starts. |
 | `apps/android/java-check.sh` | Compiles `java/` against a platform `android.jar` (no NDK, dex or signing): a quick local check. CI builds the whole APK (the `android-apk` job). |
 | `apps/android/tools/` | `sandbox-ndk.sh` and `bionic-symbols.txt`: a stand-in link environment for a machine with no NDK. |
 | `apps/android/jvm-test.sh`, `jvm-test/` | Runs the real JNI exports on a host JVM. |
@@ -89,9 +90,12 @@ On a machine with a real NDK (r26 or later) the stand-in is not needed:
 ANDROID_NDK_HOME=/path/to/ndk just android-apk
 ```
 
-That path sets the NDK's clang as compiler and linker for both targets and is
-**untested**: there was no NDK to run it against. It is the standard recipe; if
-it fails, fix the script, not the code.
+That path sets the NDK's clang as compiler and linker for both targets. CI's
+`android-apk` job builds it this way on every push and starts the result on
+an API 30 emulator with `apps/android/emulator-smoke.sh` (launch, native
+library load, no crash); the screenshot and log are a job artifact. To run
+the smoke test yourself, boot an emulator or connect a device and run
+`apps/android/emulator-smoke.sh` after the build.
 
 `build-apk.sh` does: `cargo build --release --locked` for `aarch64-linux-android`
 (`arm64-v8a`) and `x86_64-linux-android` (`x86_64`); `javac -source 8 -target 8
