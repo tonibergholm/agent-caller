@@ -1999,3 +1999,40 @@ async fn a_late_environment_reply_from_an_old_connection_is_ignored() {
     r.shared.mailbox.environment(2, "new-env".into());
     until("linked", || agent(&r, "a")?.open).await;
 }
+
+/// A T3 token in T3's own shape, expiring `days` from now.
+fn token_expiring_in(days: i64) -> String {
+    use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+    let exp = (chrono::Utc::now() + chrono::Duration::days(days)).timestamp_millis();
+    format!("{}.sig", URL_SAFE_NO_PAD.encode(json!({"v": 1, "kind": "session", "exp": exp}).to_string()))
+}
+
+fn write_token(r: &Rig, token: &str) {
+    let path = r._dir.path().join("t3.token");
+    std::fs::write(&path, token).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+}
+
+/// A week before the token runs out, the T3 source says so while it still
+/// works; once T3 rejects an expired token, the source names the date.
+#[tokio::test]
+async fn the_t3_source_warns_before_the_token_expires() {
+    let fake = FakeT3::start().await;
+    let r = rig(fake).await;
+    until("ok", || (t3_state(&r) == SourceState::Ok).then_some(())).await;
+    assert_eq!(t3_message(&r), None, "the rig's opaque token has no expiry to warn about");
+    let soon = token_expiring_in(3);
+    r.fake.set_token(&soon);
+    write_token(&r, &soon);
+    r.fake.drop_connections();
+    let note = until("warned", || t3_message(&r).filter(|m| m.contains("expires in"))).await;
+    assert!(note.starts_with("the T3 token expires in 3 days, on "), "{note}");
+    assert_eq!(t3_state(&r), SourceState::Ok);
+
+    // Expired: T3 refuses it, and the source says why.
+    write_token(&r, &token_expiring_in(-1));
+    r.fake.drop_connections();
+    let note = until("expired", || t3_message(&r).filter(|m| m.contains("expired"))).await;
+    assert!(note.starts_with("the T3 token expired on "), "{note}");
+    assert_eq!(t3_state(&r), SourceState::Degraded);
+}

@@ -245,10 +245,16 @@ async fn run(cfg: SyncConfig, core: Arc<Core>, shared: Arc<Shared>) {
                 continue;
             }
         };
+        s.token_expires = wire::token_expiry(&token);
         match conn::connect(&url, &token, &cfg.timing.conn).await {
             Err(e) => {
-                // Fixed messages (Task 3).
-                s.status(SourceState::Degraded, Some(e.to_string()));
+                // Fixed messages (Task 3); a rejected token that has expired
+                // says so, with the date, instead.
+                let expired = matches!(e, ConnectError::Unauthorized)
+                    .then(|| s.token_note(Utc::now()))
+                    .flatten()
+                    .filter(|n| n.contains("expired"));
+                s.status(SourceState::Degraded, Some(expired.unwrap_or_else(|| e.to_string())));
                 let wait = if matches!(e, ConnectError::Unreachable) {
                     backoff
                 } else {
@@ -437,6 +443,8 @@ struct Reconciler {
     last_decode_error: Option<Instant>,
     /// A problem the adapter reported through the mailbox, and when.
     adapter_degraded: Option<(&'static str, Instant)>,
+    /// When the token in use expires (from its claims), for the status note.
+    token_expires: Option<DateTime<Utc>>,
     overflow_streak: usize,
     peak_working: usize,
     peak_discovery: usize,
@@ -475,6 +483,7 @@ impl Reconciler {
             decode_errors: 0,
             last_decode_error: None,
             adapter_degraded: None,
+            token_expires: None,
             overflow_streak: 0,
             peak_working: 0,
             peak_discovery: 0,
@@ -482,6 +491,10 @@ impl Reconciler {
             environment_id: None,
             conn_generation: 0,
         }
+    }
+
+    fn token_note(&self, now: DateTime<Utc>) -> Option<String> {
+        self.token_expires.and_then(|exp| wire::token_note(exp, now))
     }
 
     fn status(&self, state: SourceState, message: Option<String>) {
@@ -506,7 +519,8 @@ impl Reconciler {
                 )),
             );
         } else {
-            self.status(SourceState::Ok, None);
+            // Still working, but say so a week before the token runs out.
+            self.status(SourceState::Ok, self.token_note(Utc::now()));
         }
     }
 
@@ -650,6 +664,9 @@ impl Reconciler {
     }
 
     fn on_tick(&mut self, conn: &Conn) {
+        // The note's day count changes as time passes; the core ignores an
+        // unchanged status.
+        self.refresh_status();
         let now = Instant::now();
         let ready_ends = self
             .pending_ends

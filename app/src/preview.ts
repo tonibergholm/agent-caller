@@ -20,9 +20,9 @@ const now = Date.now();
 const ago = (s: number) => new Date(now - s * 1000).toISOString();
 
 const machines: MachineView[] = [
-  { key: "local", name: "This Mac", machine_id: "m1", status: { kind: "online" }, is_local: true, duplicate_of: null },
-  { key: "dev", name: "dev-box", machine_id: "m2", status: { kind: "online" }, is_local: false, duplicate_of: null },
-  { key: "gpu", name: "gpu-node", machine_id: "m3", status: { kind: "syncing" }, is_local: false, duplicate_of: null },
+  { key: "local", name: "This Mac", machine_id: "m1", status: { kind: "online" }, is_local: true, duplicate_of: null, source_notes: [] },
+  { key: "dev", name: "dev-box", machine_id: "m2", status: { kind: "online" }, is_local: false, duplicate_of: null, source_notes: [] },
+  { key: "gpu", name: "gpu-node", machine_id: "m3", status: { kind: "syncing" }, is_local: false, duplicate_of: null, source_notes: [] },
 ];
 
 function mk(key: string, machineIn: string, over: Partial<CardView>, agent: Partial<CardView["agent"]>): CardView {
@@ -173,7 +173,7 @@ if (scene === "many") {
     machine_id: `mm${i}`,
     status: i % 2 ? { kind: "offline", since_ms: now - 60_000, error: "refused" } : { kind: "online" },
     is_local: false,
-    duplicate_of: null,
+    duplicate_of: null, source_notes: [],
   }));
   v = { ...v, machines: [...machines, ...extra] };
 }

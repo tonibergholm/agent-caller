@@ -405,6 +405,11 @@
       {m.name}: {statusKind(m.status)}{#if reason}<span class="reason">: {reason}</span>{/if}
     </div>
   {/each}
+  <!-- What a source on a reachable machine reports (a degraded T3, a token about
+       to expire). A machine with a connection problem has its alert above. -->
+  {#each machines.filter((m) => quiet.has(m.status.kind) && m.source_notes.length > 0) as m (m.key)}
+    {#each m.source_notes as note (note)}<div class="machine-note" role="status">{m.name}: {note}</div>{/each}
+  {/each}
 
   {#if secs.needs.length + secs.working.length + secs.done.length === 0}
     <p class="empty">No agents need you.</p>
@@ -655,6 +660,14 @@
     background: var(--crimson-fill);
     padding: 6px 10px;
     border-radius: var(--r);
+  }
+  .machine-note {
+    font-size: 12px;
+    color: var(--amber-text);
+    background: var(--amber-fill);
+    padding: 6px 10px;
+    border-radius: var(--r);
+    overflow-wrap: anywhere;
   }
   .machine-alert {
     font-size: 12px;

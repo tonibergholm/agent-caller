@@ -8,6 +8,35 @@ use sha2::{Digest, Sha256};
 pub const SUBSCRIBE_SHELL: &str = "orchestration.subscribeShell";
 pub const SUBSCRIBE_THREAD: &str = "orchestration.subscribeThread";
 pub const DISPATCH: &str = "orchestration.dispatchCommand";
+
+/// When a T3 bearer token expires, read from the token itself: T3 issues
+/// `<base64url JSON claims>.<signature>` with `exp` in milliseconds. `None`
+/// for any other shape, so an unexpected token only loses the warning.
+pub fn token_expiry(token: &str) -> Option<DateTime<Utc>> {
+    use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+    let claims = URL_SAFE_NO_PAD.decode(token.split('.').next()?).ok()?;
+    let exp = serde_json::from_slice::<Value>(&claims).ok()?.get("exp")?.as_i64()?;
+    DateTime::from_timestamp_millis(exp)
+}
+
+/// How soon before expiry acd starts saying so.
+pub const TOKEN_WARN_BEFORE: chrono::Duration = chrono::Duration::days(7);
+
+/// The status note for a token that expires at `exp`: `None` until a week
+/// before. Fixed text plus a date and a day count, never token content.
+pub fn token_note(exp: DateTime<Utc>, now: DateTime<Utc>) -> Option<String> {
+    let left = exp - now;
+    let date = exp.format("%Y-%m-%d");
+    if left <= chrono::Duration::zero() {
+        Some(format!("the T3 token expired on {date}; issue a new one (docs/guides/herdr-and-t3.md)"))
+    } else if left <= TOKEN_WARN_BEFORE {
+        let days = (left.num_seconds() + 86_399) / 86_400;
+        let unit = if days == 1 { "day" } else { "days" };
+        Some(format!("the T3 token expires in {days} {unit}, on {date}; issue a new one before then"))
+    } else {
+        None
+    }
+}
 pub const GET_CONFIG: &str = "server.getConfig";
 
 /// T3's environment id from a `server.getConfig` result, when it is an id
@@ -549,6 +578,32 @@ mod tests {
             assert_eq!(environment_id(&c(bad.clone())), None, "{bad}");
         }
         assert_eq!(environment_id(&json!({})), None);
+    }
+
+    #[test]
+    fn the_token_expiry_comes_from_its_claims_and_warns_a_week_ahead() {
+        use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+        let exp = DateTime::parse_from_rfc3339("2027-01-10T11:06:41.246Z").unwrap().with_timezone(&Utc);
+        let claims = json!({"v": 1, "kind": "session", "exp": exp.timestamp_millis()});
+        let token = format!("{}.sig", URL_SAFE_NO_PAD.encode(claims.to_string()));
+        assert_eq!(token_expiry(&token), Some(exp));
+        for bad in ["", "plain-opaque-token", "e30.sig", "!!!.sig"] {
+            assert_eq!(token_expiry(bad), None, "{bad}");
+        }
+        let at = |days: i64, hours: i64| exp - chrono::Duration::days(days) - chrono::Duration::hours(hours);
+        assert_eq!(token_note(exp, at(8, 0)), None);
+        assert_eq!(
+            token_note(exp, at(7, 0)).as_deref(),
+            Some("the T3 token expires in 7 days, on 2027-01-10; issue a new one before then")
+        );
+        assert_eq!(
+            token_note(exp, at(0, 5)).as_deref(),
+            Some("the T3 token expires in 1 day, on 2027-01-10; issue a new one before then")
+        );
+        assert_eq!(
+            token_note(exp, exp + chrono::Duration::hours(1)).as_deref(),
+            Some("the T3 token expired on 2027-01-10; issue a new one (docs/guides/herdr-and-t3.md)")
+        );
     }
 
     #[test]

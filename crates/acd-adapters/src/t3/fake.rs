@@ -204,6 +204,8 @@ enum Outcome {
 
 struct State {
     reject: Option<Reject>,
+    /// The bearer token the fake accepts; `FAKE_TOKEN` unless a test sets one.
+    token: Option<String>,
     /// What `server.getConfig` reports as the environment id; `None` answers
     /// it like an unknown tag (an older T3).
     environment_id: Option<String>,
@@ -718,10 +720,8 @@ async fn ws_handler(
         if let Some(a) = auth {
             st.auth_headers.push(a.to_owned());
         }
-        (
-            st.reject,
-            auth == Some(format!("Bearer {FAKE_TOKEN}").as_str()),
-        )
+        let token = st.token.as_deref().unwrap_or(FAKE_TOKEN);
+        (st.reject, auth == Some(format!("Bearer {token}").as_str()))
     };
     let protocol_ok = q.get("orchestrationProtocol").map(String::as_str) == Some("2");
     if !protocol_ok || reject == Some(Reject::Protocol) {
@@ -831,6 +831,7 @@ impl FakeT3 {
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
                 reject: None,
+                token: None,
                 environment_id: None,
                 head: 1,
                 threads: vec![],
@@ -888,6 +889,11 @@ impl FakeT3 {
     /// older T3 (`None`).
     pub fn set_environment_id(&self, id: Option<&str>) {
         self.shared.lock().environment_id = id.map(str::to_owned);
+    }
+
+    /// Makes the fake accept this bearer token instead of `FAKE_TOKEN`.
+    pub fn set_token(&self, token: &str) {
+        self.shared.lock().token = Some(token.to_owned());
     }
 
     /// Shell `thread.updated`.

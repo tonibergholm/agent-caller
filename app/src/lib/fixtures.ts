@@ -91,7 +91,7 @@ export function view(overrides: Partial<InboxView> = {}): InboxView {
         machine_id: "machine-1",
         status: { kind: "online" },
         is_local: true,
-        duplicate_of: null,
+        duplicate_of: null, source_notes: [],
       },
     ],
     cards: [],

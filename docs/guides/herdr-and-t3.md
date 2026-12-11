@@ -96,6 +96,8 @@ Source status messages and what to do:
 | `T3 rejected the token` | The token expired or was revoked. Issue a new one with both scopes (step 1). |
 | `T3 does not speak orchestration protocol 2` | Update T3 or acd. |
 | `cannot reach T3` | Start T3, check the URL and port. |
+| `the T3 token expires in N days, on <date>; issue a new one before then` | A warning a week ahead, while T3 still works; the Mac panel shows it too. Issue a new token (step 1) and replace the file: acd reads it on its next connect. |
+| `the T3 token expired on <date>; issue a new one (...)` | Issue a new token (step 1). |
 | `could not prove the T3 port belongs to this user; token not sent` | The daemon could not show that your own T3 holds the port, so it sent no token. Another user's process may hold it: stop it, or run T3 as your user. If T3 is yours and only slow to start, the next retry connects. |
 | `N T3 items could not be read (see the debug log)` | Some items are skipped. Update acd. |
 
