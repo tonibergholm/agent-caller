@@ -343,11 +343,9 @@ pub fn resolution_notice(
 }
 
 /// The notice for `by: inbox`, which says the source confirmed an inbox
-/// answer but not whose. `sent` is what this inbox sent for the request
-/// (`Some(None)` for a typed answer), `None` when it sent nothing; the
-/// confirmation is this inbox's only when the resolved option matches.
-pub fn inbox_answer_notice(sent: Option<&Option<String>>, option_id: Option<&str>) -> Notice {
-    let mine = sent.is_some_and(|s| s.as_deref() == option_id);
+/// answer but not whose. `mine`: this inbox's own command for the request
+/// returned `delivered`, so its claim is the one the source confirmed.
+pub fn inbox_answer_notice(mine: bool) -> Notice {
     Notice {
         tone: NoticeTone::Info,
         text: if mine { NOTICE_CONFIRMED } else { NOTICE_ANSWERED_BY_ANOTHER }.into(),
@@ -1119,13 +1117,9 @@ mod tests {
     }
 
     #[test]
-    fn an_inbox_resolution_is_confirmed_only_for_the_answer_this_inbox_sent() {
-        let yes = Some("allow".to_owned());
-        assert_eq!(inbox_answer_notice(Some(&yes), Some("allow")).text, NOTICE_CONFIRMED);
-        assert_eq!(inbox_answer_notice(Some(&None), None).text, NOTICE_CONFIRMED, "typed answer");
-        for (sent, resolved) in [(Some(&yes), Some("deny")), (None, Some("allow")), (Some(&yes), None)] {
-            assert_eq!(inbox_answer_notice(sent, resolved).text, NOTICE_ANSWERED_BY_ANOTHER, "{sent:?} {resolved:?}");
-        }
+    fn an_inbox_resolution_is_confirmed_only_for_this_inboxs_delivery() {
+        assert_eq!(inbox_answer_notice(true).text, NOTICE_CONFIRMED);
+        assert_eq!(inbox_answer_notice(false).text, NOTICE_ANSWERED_BY_ANOTHER);
     }
 
     #[test]

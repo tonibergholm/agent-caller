@@ -1939,6 +1939,7 @@ async fn a_background_task_waiting_on_the_user_needs_you_without_a_request() {
     let a = agent(&r, "a").unwrap();
     assert_eq!((a.state, a.pending.is_none()), (AgentState::NeedsYou, true));
     assert_eq!(a.waiting_on.as_deref(), Some("gcloud auth login"));
+    assert!(!a.can_send, "acd refuses a follow-up while the agent needs you");
     let b = agent(&r, "b").unwrap();
     assert_eq!((b.state, b.waiting_on), (AgentState::Working, None));
     assert_eq!(agent(&r, "c").unwrap().state, AgentState::NeedsYou);
@@ -1948,7 +1949,7 @@ async fn a_background_task_waiting_on_the_user_needs_you_without_a_request() {
     r.fake.put_thread(a);
     until("a working", || {
         let a = agent(&r, "a")?;
-        (a.state == AgentState::Working && a.waiting_on.is_none()).then_some(())
+        (a.state == AgentState::Working && a.waiting_on.is_none() && a.can_send).then_some(())
     })
     .await;
 }

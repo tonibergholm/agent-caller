@@ -87,8 +87,13 @@ impl RequestObs {
     /// is left that could be answered without seeing all of it.
     fn bounded(mut self) -> Self {
         let size = |o: &Self| {
-            serde_json::to_vec(&(&o.title, &o.detail, &o.options, &o.questions, &o.raw_screen, &o.evidence))
-                .map_or(usize::MAX, |v| v.len())
+            let ev = match o.evidence.is_empty() {
+                true => Ok(0),
+                false => serde_json::to_vec(&o.evidence).map(|v| v.len() + 1),
+            };
+            serde_json::to_vec(&(&o.title, &o.detail, &o.options, &o.questions, &o.raw_screen))
+                .and_then(|v| ev.map(|e| v.len().saturating_add(e)))
+                .unwrap_or(usize::MAX)
         };
         // Evidence repeats what the detail shows: drop it before it can make
         // an answerable request read-only.

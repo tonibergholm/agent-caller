@@ -284,16 +284,25 @@ mod tests {
         assert_eq!(default_machine_name("box.example.org"), "box");
     }
 }
+/// Where one of this inbox's answers stands (see `Inner::sent`).
+enum Sent {
+    InFlight,
+    Delivered,
+    /// Resolved `by: inbox` before the command's result arrived: the notice
+    /// for this card waits for that result.
+    ResolvedFirst { card_key: String },
+}
+
 struct Inner {
     settings: Settings,
     machines: Vec<Machine>,
     actions: Actions,
     busy: HashSet<String>,
-    /// What this inbox sent per `(machine key, request id)`: the option, or
-    /// `None` for a typed answer. Recorded before the command goes out (a
-    /// resolution can arrive before its result), dropped when nothing was
-    /// delivered or the request resolves.
-    sent: HashMap<(String, String), Option<String>>,
+    /// This inbox's answers per `(machine key, request id)`, from before the
+    /// command goes out until the request resolves. Only the inbox whose
+    /// command returned `delivered` holds the claim (first answer wins), so
+    /// that result, not the option, says whose answer `by: inbox` confirmed.
+    sent: HashMap<(String, String), Sent>,
     notices: HashMap<String, (Notice, Instant)>,
     #[allow(dead_code)] // Reserved for the notification state added by Task 11.
     notified: NotifyGate,
@@ -1060,19 +1069,16 @@ impl Inbox {
                 },
             };
             let sent = match &cmd {
-                Command::Answer { request_id, option_id, .. } => {
-                    Some(((action.machine_key.clone(), request_id.clone()), Some(option_id.clone())))
-                }
-                Command::AnswerText { request_id, .. } => {
-                    Some(((action.machine_key.clone(), request_id.clone()), None))
+                Command::Answer { request_id, .. } | Command::AnswerText { request_id, .. } => {
+                    Some((action.machine_key.clone(), request_id.clone()))
                 }
                 _ => None,
             };
             {
                 let mut inner = self.inner.lock().unwrap();
                 inner.busy.insert(action.card_key.clone());
-                if let Some((k, v)) = &sent {
-                    inner.sent.insert(k.clone(), v.clone());
+                if let Some(k) = &sent {
+                    inner.sent.insert(k.clone(), Sent::InFlight);
                 }
             }
             let ib = self.clone();
@@ -1095,13 +1101,22 @@ impl Inbox {
                 }
                 let mut inner = ib.inner.lock().unwrap();
                 inner.busy.remove(&action.card_key);
-                // Only a delivered (or possibly delivered) answer can be confirmed.
-                if !matches!(out, Some(Outcome::Delivered | Outcome::Uncertain))
-                    && let Some((k, _)) = &sent
-                {
-                    inner.sent.remove(k);
-                }
-                if let Some(out) = out
+                let delivered = matches!(out, Some(Outcome::Delivered));
+                let early = match sent.as_ref().and_then(|k| inner.sent.remove(k)) {
+                    Some(Sent::ResolvedFirst { card_key }) => Some(card_key),
+                    Some(_) if delivered => {
+                        inner.sent.insert(sent.clone().unwrap(), Sent::Delivered);
+                        None
+                    }
+                    _ => None,
+                };
+                if let Some(card_key) = early {
+                    // The resolution came first; this result says whose it was.
+                    inner.notices.insert(
+                        card_key,
+                        (view::inbox_answer_notice(delivered), Instant::now() + ib.opts.timing.notice_ttl),
+                    );
+                } else if let Some(out) = out
                     && let Some(n) = view::notice_for_outcome(&out)
                 {
                     inner.notices.insert(
@@ -1181,25 +1196,28 @@ impl Inbox {
                 request_id,
                 agent_id,
                 by,
-                option_id,
                 reason,
                 message,
+                ..
             } => {
                 let incarnation = m
                     .handle
                     .as_ref()
                     .and_then(|h| h.state().borrow().session.agents.get(&agent_id).and_then(|a| a.incarnation.clone()));
-                let sent = inner.sent.remove(&(key.to_owned(), request_id));
-                let n = if by == acd_protocol::ResolvedBy::Inbox {
-                    Some(view::inbox_answer_notice(sent.as_ref(), option_id.as_deref()))
-                } else {
-                    view::resolution_notice(by, reason, message.as_deref())
+                let card_key = view::card_key(key, &agent_id, incarnation.as_deref());
+                let k = (key.to_owned(), request_id);
+                let n = match (by, inner.sent.remove(&k)) {
+                    (acd_protocol::ResolvedBy::Inbox, Some(Sent::InFlight)) => {
+                        inner.sent.insert(k, Sent::ResolvedFirst { card_key: card_key.clone() });
+                        None
+                    }
+                    (acd_protocol::ResolvedBy::Inbox, s) => {
+                        Some(view::inbox_answer_notice(matches!(s, Some(Sent::Delivered))))
+                    }
+                    _ => view::resolution_notice(by, reason, message.as_deref()),
                 };
                 if let Some(n) = n {
-                    inner.notices.insert(
-                        view::card_key(key, &agent_id, incarnation.as_deref()),
-                        (n, Instant::now() + self.opts.timing.notice_ttl),
-                    );
+                    inner.notices.insert(card_key, (n, Instant::now() + self.opts.timing.notice_ttl));
                 }
             }
             // Request ids start over in a new epoch.

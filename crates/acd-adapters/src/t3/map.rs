@@ -92,6 +92,7 @@ pub fn agent_obs(t: &ShellThread, project: Option<&Project>, hidden: &HashSet<St
         .as_ref()
         .is_some_and(|p| !hidden.contains(&p.id));
     let (state, failed) = shell_state(t, needs_you);
+    let waiting_on = if needs_you { None } else { t.user_action_task().map(waiting_on) };
     let cwd = t
         .worktree_path
         .clone()
@@ -113,7 +114,8 @@ pub fn agent_obs(t: &ShellThread, project: Option<&Project>, hidden: &HashSet<St
             .and_then(message_text)
             .map(|m| clean_display(m, LAST_MESSAGE_CHARS))
             .filter(|m| !m.is_empty()),
-        can_send: true,
+        // acd refuses a follow-up while the agent needs the user.
+        can_send: waiting_on.is_none(),
         // The reconciler fills in the parent's title; the shell alone lacks it.
         role: if t.is_subagent() {
             AgentRole::Subagent
@@ -121,7 +123,7 @@ pub fn agent_obs(t: &ShellThread, project: Option<&Project>, hidden: &HashSet<St
             AgentRole::Main
         },
         parent_title: None,
-        waiting_on: if needs_you { None } else { t.user_action_task().map(waiting_on) },
+        waiting_on,
     }
 }
 

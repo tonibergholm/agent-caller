@@ -195,7 +195,7 @@ if (scene === "attention") {
       evidence: [{ type: "command", command: "./scripts/migrate.sh --env staging", cwd: "/home/dev/billing/services/api" }],
     },
   });
-  const inputWait = mk("e2", "dev", { can_reply: true }, {
+  const inputWait = mk("e2", "dev", {}, {
     title: "Deploy the preview",
     source: "t3",
     kind: "codex",

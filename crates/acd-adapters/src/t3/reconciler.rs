@@ -1696,6 +1696,7 @@ fn unknown_obs(thread_id: &str, last: Option<&AgentObs>) -> AgentObs {
     });
     obs.state = AgentState::Unknown;
     obs.failed = false;
+    obs.waiting_on = None;
     obs
 }
 

@@ -427,6 +427,7 @@
   }
   .cwd-path {
     min-width: 0;
+    white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
   .waiting {

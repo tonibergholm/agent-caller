@@ -554,20 +554,17 @@ mod tests {
     }
     #[test]
     fn bash_permissions_carry_the_command_and_the_hook_cwd_as_evidence() {
-        for (o, cwd) in [
-            (
-                claude_permission("a", k(), None, &payload("claude/payload-PermissionRequest-Bash.json")),
-                "/private/tmp/acp0/claude1",
-            ),
-            (
-                codex_permission("a", k(), None, &payload("codex/payload-PermissionRequest-Bash.json"), false),
-                payload("codex/payload-PermissionRequest-Bash.json").cwd.unwrap().leak() as &str,
-            ),
+        let claude = payload("claude/payload-PermissionRequest-Bash.json");
+        let codex = payload("codex/payload-PermissionRequest-Bash.json");
+        assert_eq!(claude.cwd.as_deref(), Some("/private/tmp/acp0/claude1"));
+        for (o, p) in [
+            (claude_permission("a", k(), None, &claude), &claude),
+            (codex_permission("a", k(), None, &codex, false), &codex),
         ] {
-            let [RequestEvidence::Command { command, cwd: got }] = o.evidence.as_slice() else {
+            let [RequestEvidence::Command { command, cwd }] = o.evidence.as_slice() else {
                 panic!("{:?}", o.evidence)
             };
-            assert_eq!(got, cwd);
+            assert_eq!(Some(cwd), p.cwd.as_ref());
             assert_eq!(command, &command_lines(&o.detail), "evidence repeats the detail");
         }
     }

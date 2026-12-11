@@ -544,10 +544,11 @@ enough. The evidence per answer path:
 - **`t3`.** The T3 command is acknowledged and the thread's request
   disappears from its projection.
 - **What a client shows.** `request.resolved {by: "inbox"}` says the source
-  confirmed an inbox answer, not which client sent it. A client reads it as
-  "confirmed" only when it sent that request's answer and `option_id`
-  matches (both absent for a typed answer); otherwise it reads "answered
-  from another inbox". While the request is `answering`, a client shows the
+  confirmed an inbox answer, not which client sent it. Only one claim can
+  deliver, so a client reads it as "confirmed" only when its own
+  `request.answer` for that request returned `delivered`, waiting for that
+  result if the resolution arrives first; otherwise it reads "answered from
+  another inbox". While the request is `answering`, a client shows the
   answer as sent and waiting for confirmation, never as confirmed. `by:
   "uncertain"` reads "not confirmed".
 - **`external`.** The producer acknowledges the answer it fetched (§8).

@@ -501,6 +501,7 @@ test("command evidence puts the cwd on the command it belongs to", () => {
   const { container } = render(Card, props(bashCard([{ type: "command", command: "npm test\n&& npm run lint", cwd: "/srv/app" }])));
   const block = container.querySelector(".detail")!;
   expect(block.querySelector(".cwd")?.textContent).toBe("cwd/srv/app");
+  expect(cardSource).toMatch(/\.cwd-path \{[^}]*white-space: pre-wrap/);
   // The command is shown once, with every other argument, and the answers are unchanged.
   expect(block.textContent?.match(/npm test/g)?.length).toBe(1);
   expect(block.textContent).toContain('"timeout": 1000');
@@ -525,8 +526,8 @@ test("an answer on its way waits for the agent to confirm it", () => {
 });
 
 test("a T3 background input wait says why and where, with nothing to answer here", () => {
-  const c = card({ key: "m/x", can_reply: true });
-  c.agent = { ...c.agent, source: "t3", pending: null, waiting_on: "gcloud auth login" };
+  const c = card({ key: "m/x" });
+  c.agent = { ...c.agent, source: "t3", pending: null, waiting_on: "gcloud auth login", can_send: false };
   const { container } = render(Card, props(c));
   expect(container.querySelector(".waiting")?.textContent).toBe("Waiting on you gcloud auth login");
   expect(screen.getByText("Continue in T3")).toBeTruthy();

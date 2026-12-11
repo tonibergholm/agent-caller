@@ -81,7 +81,7 @@ fn control_characters_in_a_cwd_count_as_escapes() {
 #[test]
 fn a_request_of_exactly_40_kib_is_kept() {
     let size = |o: &RequestObs| {
-        serde_json::to_vec(&(&o.title, &o.detail, &o.options, &o.questions, &o.raw_screen, &o.evidence)).unwrap().len()
+        serde_json::to_vec(&(&o.title, &o.detail, &o.options, &o.questions, &o.raw_screen)).unwrap().len()
     };
     let mut o = permission_obs("a1", "k1");
     o.detail = String::new();
