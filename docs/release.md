@@ -191,8 +191,8 @@ app on, and relaunch it.
 Check a download against the published checksums:
 
 ```sh
-shasum -a 256 acd-0.9.0-aarch64-apple-darwin.tar.gz
-grep acd-0.9.0-aarch64-apple-darwin.tar.gz SHA256SUMS
+shasum -a 256 acd-0.10.0-aarch64-apple-darwin.tar.gz
+grep acd-0.10.0-aarch64-apple-darwin.tar.gz SHA256SUMS
 ```
 
 The two hashes must match. `scripts/install.sh` runs this check for you.
@@ -204,10 +204,10 @@ because earlier versions match `--signer-workflow` as a prefix
 (GHSA-wjmr-j3rp-mh2g):
 
 ```sh
-gh attestation verify acd-0.9.0-aarch64-apple-darwin.tar.gz \
+gh attestation verify acd-0.10.0-aarch64-apple-darwin.tar.gz \
   --repo tonibergholm/agent-caller \
   --signer-workflow tonibergholm/agent-caller/.github/workflows/release.yml \
-  --source-ref refs/tags/v0.9.0
+  --source-ref refs/tags/v0.10.0
 ```
 
 `--repo` alone accepts an attestation from any workflow run in the

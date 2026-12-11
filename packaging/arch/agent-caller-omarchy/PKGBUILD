@@ -8,7 +8,7 @@
 # `acd-inbox install`, which is the one installer (it writes the user unit,
 # the plugin directory and the keybinding offer). See the .install file.
 pkgname=agent-caller-omarchy
-pkgver=0.9.0
+pkgver=0.10.0
 pkgrel=1
 pkgdesc='Omarchy inbox service (acd-inbox) and shell plugin for agent-caller'
 arch=(x86_64 aarch64)
