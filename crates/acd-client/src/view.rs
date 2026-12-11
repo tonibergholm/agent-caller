@@ -342,15 +342,12 @@ pub fn resolution_notice(
     }
 }
 
-/// The notice for `by: inbox`, which says the source confirmed an inbox
-/// answer but not whose. `mine`: this inbox's own command for the request
-/// returned `delivered` (its claim is the confirmed one), did not, or its
-/// result was lost (`None`: not confirmed as this inbox's).
-pub fn inbox_answer_notice(mine: Option<bool>) -> Notice {
-    match mine {
-        Some(true) => Notice { tone: NoticeTone::Info, text: NOTICE_CONFIRMED.into() },
-        Some(false) => Notice { tone: NoticeTone::Info, text: NOTICE_ANSWERED_BY_ANOTHER.into() },
-        None => Notice { tone: NoticeTone::Warning, text: NOTICE_NOT_CONFIRMED.into() },
+/// The notice for `by: inbox`. `mine`: the daemon's `answer_id` names one
+/// of this client's answers.
+pub fn inbox_answer_notice(mine: bool) -> Notice {
+    Notice {
+        tone: NoticeTone::Info,
+        text: if mine { NOTICE_CONFIRMED } else { NOTICE_ANSWERED_BY_ANOTHER }.into(),
     }
 }
 
@@ -1120,9 +1117,8 @@ mod tests {
 
     #[test]
     fn an_inbox_resolution_is_confirmed_only_for_this_inboxs_delivery() {
-        assert_eq!(inbox_answer_notice(Some(true)).text, NOTICE_CONFIRMED);
-        assert_eq!(inbox_answer_notice(Some(false)).text, NOTICE_ANSWERED_BY_ANOTHER);
-        assert_eq!(inbox_answer_notice(None).text, NOTICE_NOT_CONFIRMED, "a lost result is never claimed either way");
+        assert_eq!(inbox_answer_notice(true).text, NOTICE_CONFIRMED);
+        assert_eq!(inbox_answer_notice(false).text, NOTICE_ANSWERED_BY_ANOTHER);
     }
 
     #[test]

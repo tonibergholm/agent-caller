@@ -35,6 +35,7 @@ pub enum Applied {
         option_id: Option<String>,
         reason: Option<ResolveReason>,
         message: Option<String>,
+        answer_id: Option<String>,
     },
     Resync(&'static str),
 }
@@ -292,12 +293,14 @@ impl Session {
                 option_id,
                 reason,
                 message,
+                answer_id,
                 ..
             } => Applied::Resolved {
                 request_id: request_id.clone(),
                 agent_id: agent_id.clone(),
                 by: *by,
                 option_id: option_id.clone(),
+                answer_id: answer_id.clone(),
                 reason: *reason,
                 message: message.clone().map(|mut m| {
                     clean(&mut m);
@@ -490,7 +493,8 @@ mod tests {
                 by: ResolvedBy::Terminal,
                 option_id: None,
                 reason: None,
-                message: None
+                message: None,
+                answer_id: Some("c1".into())
             }),
             Applied::Resolved {
                 request_id: "r1".into(),
@@ -498,7 +502,8 @@ mod tests {
                 by: ResolvedBy::Terminal,
                 option_id: None,
                 reason: None,
-                message: None
+                message: None,
+                answer_id: Some("c1".into())
             }
         );
         let mut m2 = machine();

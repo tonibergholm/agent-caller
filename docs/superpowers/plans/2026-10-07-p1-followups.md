@@ -258,17 +258,15 @@ and `-local.md`). Core 1 to 8 and local F1 to F5 are fixed.
 - **T3 cursor retention.** A busy root thread re-pulls a ~24 MB snapshot after
   each `release()`; keep the cursor for Working-class releases.
 
-## Delivery attribution (#144)
+## Delivery attribution
 
-- **"Confirmed" vs "answered from another inbox"** comes from this inbox's own
-  command result, held in memory (`Inbox::sent`). Known gaps, declined as too
-  rare for the slice: a pick that lands in the microseconds between a
-  countdown ending and `busy` being set; a Reply and an answer sharing one
-  `busy` entry; a re-paired endpoint whose restarted daemon reuses a request
-  id (records are cleared on a new epoch, not on a new handle); a terminal
-  answer during flight followed by a lost result reads "Not confirmed. Check
-  the terminal." instead of "Answered in the terminal". A daemon-side
-  "answered by client X" field on `request.resolved` would remove them all.
+- `request.resolved.answer_id` decides "confirmed" vs "answered from another
+  inbox". Left as is: a client's answer ids live in memory (after a restart
+  its own answer reads as another's); a confirmation followed by this
+  client's lost result is overwritten by "Not confirmed"; a paired peer that
+  reuses an answer id it saw can make another inbox read its answer as
+  confirmed (cosmetic: such a peer can answer anything anyway; keying the
+  ids by request would close it).
 
 ## Mac app
 

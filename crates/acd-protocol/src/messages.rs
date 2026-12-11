@@ -328,6 +328,11 @@ pub enum ServerMessage {
         /// What the producer reported, at most 500 bytes.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         message: Option<String>,
+        /// The `id` of the `request.answer` whose claim the request held when
+        /// it resolved; absent when nothing was claimed, and from older
+        /// daemons. A client compares it with its own command ids.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        answer_id: Option<String>,
     },
     #[serde(rename = "machine.updated")]
     MachineUpdated {

@@ -300,8 +300,9 @@ fn server_message() -> impl Strategy<Value = ServerMessage> {
                 ResolveReason::Unknown
             ]),
             opt(text()),
+            opt(word()),
         )
-            .prop_map(|((epoch, seq), request_id, agent_id, by, option_id, reason, message)| {
+            .prop_map(|((epoch, seq), request_id, agent_id, by, option_id, reason, message, answer_id)| {
                 ServerMessage::RequestResolved {
                     epoch,
                     seq,
@@ -311,6 +312,7 @@ fn server_message() -> impl Strategy<Value = ServerMessage> {
                     option_id,
                     reason,
                     message,
+                    answer_id,
                 }
             }),
         (ev(), machine())

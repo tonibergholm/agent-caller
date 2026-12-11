@@ -410,6 +410,7 @@ impl Core {
                                 );
                             }
                             *phase.lock().unwrap() = Phase::Claimed(request_id.clone());
+                            st.registry.note_claim(&request_id, id);
                             self.publish(&mut st, changes);
                             req
                         }
