@@ -76,6 +76,8 @@ builds the release binary.
 CI runs the workspace tests and clippy on Ubuntu and macOS, and the app
 on macOS. The CI `portability` job (`just portability-check`) type-checks the client
 crates for Windows and Android; a unix-only call on their paths fails it.
+The `android-apk` job runs the Android shell's tests and clippy, builds the
+debug APK and starts it on an x86_64 emulator.
 A workspace change is ready when both workspace commands pass.
 A change under `app/` also needs `npm run verify`. On Linux, report that
 check as pending for CI.

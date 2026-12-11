@@ -83,9 +83,13 @@ jobs:
         with:
           toolchain: stable
           targets: aarch64-linux-android,x86_64-linux-android
+          components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/android
+      # The shell's own workspace is outside the root one: its host tests and lints.
+      - run: cargo test --locked && cargo clippy --all-targets --locked -- -D warnings
+        working-directory: apps/android
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends android-sdk-platform-23 aapt zipalign apksigner dalvik-exchange
       - run: ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}" apps/android/build-apk.sh
       - run: apksigner verify --min-sdk-version 23 apps/android/build/agent-caller-debug.apk
