@@ -33,8 +33,10 @@ for _ in $(seq 1 30); do
   if grep -q "No machine paired yet" "$ui"; then ready=1; break; fi
 done
 adb logcat -d > build/emulator-logcat.txt
-# A crash logs "Process: <package>" after FATAL EXCEPTION; other apps' crashes do not count.
-if grep -E "UnsatisfiedLinkError|Process: $pkg," build/emulator-logcat.txt; then
+# A crash logs "Process: <package>," after FATAL EXCEPTION; other apps' crashes do
+# not count. A failed native load needs no check here: the activity catches it and
+# shows "Cannot start", which fails the run above.
+if grep -F "Process: $pkg," build/emulator-logcat.txt; then
   echo "the inbox crashed on start (build/emulator-logcat.txt)" >&2
   exit 1
 fi
