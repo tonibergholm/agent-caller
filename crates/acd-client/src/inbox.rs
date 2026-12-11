@@ -1,7 +1,7 @@
 use crate::{
     Timing,
     actions::{Action, ActionKind, ActionOwner, Actions, Semantics, TextSemantics, check_reason, notice_for},
-    commands::{Command, Outcome},
+    commands::Command,
     conn::{self, MachineHandle, MachineState, now_ms},
     endpoint::{self, Endpoint},
     settings::{EndpointConfig, MachineEntry, MachineSecret, SecretError, SecretErrorKind, SecretStatus, SecretStore, Settings},
@@ -1080,12 +1080,7 @@ impl Inbox {
                 }
                 let mut inner = ib.inner.lock().unwrap();
                 inner.busy.remove(&action.card_key);
-                // A refusal because the request is gone keeps the notice its
-                // resolution already put on the card: that one says how.
-                let keep = matches!(out, Some(Outcome::Failed { code: acd_protocol::ErrorCode::RequestGone, .. }))
-                    && inner.notices.contains_key(&action.card_key);
-                if !keep
-                    && let Some(out) = out
+                if let Some(out) = out
                     && let Some(n) = view::notice_for_outcome(&out)
                 {
                     inner.notices.insert(

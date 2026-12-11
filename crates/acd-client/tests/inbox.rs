@@ -2764,18 +2764,3 @@ async fn a_lost_result_is_still_confirmed_by_the_daemon() {
     c2.send(resolved_by_inbox(Some(&frame["id"]))).await;
     notice_until(&ib, NOTICE_CONFIRMED).await;
 }
-
-/// A terminal answer while this inbox's answer is in flight keeps its own
-/// notice; the refusal that follows does not replace it.
-#[tokio::test]
-async fn a_terminal_answer_during_flight_keeps_its_notice() {
-    let (f, c, ib) = setup().await;
-    ib.pick("m1/a1", ANSWER_REQ, "allow", 1).unwrap();
-    ib.expire_countdowns_for_test();
-    let frame = answer_frame(&f).await;
-    c.send(serde_json::json!({"type":"request.resolved","epoch":"e1","seq":2,"request_id":ANSWER_REQ,"agent_id":"a1","by":"terminal"})).await;
-    notice_until(&ib, "Answered in the terminal").await;
-    c.send(serde_json::json!({"type":"result","id":frame["id"],"ok":false,"error":{"code":"request_gone","message":"gone"}})).await;
-    view_until(&ib, "the result handled", |v| v.cards.iter().any(|c| c.key == "m1/a1" && !c.busy)).await;
-    assert_eq!(notice_text(&ib).as_deref(), Some("Answered in the terminal"));
-}
