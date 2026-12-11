@@ -69,7 +69,7 @@ for abi in $abis; do
   t=$(rust_target "$abi")
   cargo build --release --locked --lib --target "$t"
   mkdir -p "$stage/lib/$abi"
-  cp "target/$t/release/libagent_caller_android.so" "$stage/lib/$abi/"
+  cp "${CARGO_TARGET_DIR:-target}/$t/release/libagent_caller_android.so" "$stage/lib/$abi/"
 done
 
 # ---- Java -> dex ----
