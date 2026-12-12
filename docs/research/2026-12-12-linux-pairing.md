@@ -188,6 +188,25 @@ The producer received Green and reported an accepted acknowledgement.
 Redacted status then showed zero open requests. This automated run
 did not exercise systemd startup or independent user onboarding.
 
+### Linux user service recovery
+
+On 12 December 2026, systemd 259 on the Linux runner loaded the unit
+printed by `acd service install --print` from the release-profile binary
+in the [restart table](#restart-before-acknowledgement). We gave the unit
+a temporary name under `$XDG_RUNTIME_DIR/systemd/user`. The configuration
+directory contained spaces, a percent sign and a literal dollar sign.
+We used loopback, ephemeral ports and disabled T3 and herdr.
+
+`systemd-analyze --user verify` passed. After startup, `acd status --redacted`
+connected over acd/1. After SIGKILL to the main process, systemd reported
+one restart and a new PID. The same status command connected again.
+After SIGTERM, the unit reported success and stayed inactive for three
+seconds, beyond its two-second restart delay.
+
+We removed the temporary unit and test directory. The regular
+`acd.service` stayed inactive. This run did not exercise persistent
+installation, logout, linger or reboot.
+
 ## Published v0.10.0 baseline
 
 On 12 December 2026 the four CLI archives and the Mac disk image matched
