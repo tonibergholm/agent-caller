@@ -406,17 +406,16 @@ impl ShellThread {
             .is_some_and(|until| until > now)
     }
 
-    /// The first background task T3 marks as waiting on the user
-    /// (`needsUserAction: true`, e.g. a sign-in the agent waits for). T3
-    /// shows such a thread as waiting for input; there is no request to
-    /// answer.
+    /// Match T3's subagent wait selection: newest flag, then greatest task ID.
+    /// A background wait has no request to answer.
     pub fn user_action_task(&self) -> Option<&Value> {
-        match &self.pending_background_tasks {
-            Some(Value::Array(a)) => a
-                .iter()
-                .find(|t| t.get("needsUserAction") == Some(&Value::Bool(true))),
-            _ => None,
-        }
+        self.pending_background_tasks.as_ref()?.as_array()?.iter()
+            .filter(|t| t.get("needsUserAction") == Some(&Value::Bool(true)))
+            .max_by_key(|t| {
+                let at = t.get("needsUserActionAt").and_then(Value::as_str).unwrap_or_default();
+                let id = t.get("taskId").and_then(Value::as_str).unwrap_or_default();
+                (at, id)
+            })
     }
 
     /// The thread has an open request for the user, or background work that
