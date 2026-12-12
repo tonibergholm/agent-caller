@@ -534,12 +534,12 @@ test("an answer on its way waits for the agent to confirm it", () => {
   expect(screen.queryByText(/confirmed\b/i)).toBeNull();
 });
 
-test("a T3 background input wait says why and where, with nothing to answer here", () => {
+test("a T3 input wait directs the user to T3 without assuming the daemon hosts it", () => {
   const c = card({ key: "m/x" });
   c.agent = { ...c.agent, source: "t3", pending: null, waiting_on: "gcloud auth login", can_send: false };
   const { container } = render(Card, props(c));
   expect(container.querySelector(".waiting")?.textContent).toBe("Waiting on you gcloud auth login");
-  expect(screen.getByText("Continue in T3 on Studio")).toBeTruthy();
+  expect(screen.getByText("Continue in T3")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /reply|open in t3/i })).toBeNull();
   expect(container.querySelectorAll("button.option").length).toBe(0);
   // Without the field (older daemons) the card reads as before.

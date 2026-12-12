@@ -37,12 +37,13 @@ with the directory it runs in.
 
 When the daemon supplies both the environment and thread IDs, the Mac
 card offers **Open in T3** (`O`). If the button is missing or your T3 app
-isn't linked to that environment, open T3 on the machine named on the
-card and find the thread by its title and worktree.
+isn't linked to that environment, open the T3 environment configured
+by `t3.url` and find the thread by its title and worktree. The machine
+name on the card identifies the daemon. T3 can run on another host.
 
 When a background task needs you to sign in or take another action,
-the card shows **Waiting on you**, the reason and **Continue in T3 on**
-the source machine. The Mac app sends a notification. A wait alone
+the card shows **Waiting on you**, the reason and **Continue in T3**.
+The Mac app sends a notification. A wait alone
 offers no reply. An ordinary background task stays in Working.
 
 ## herdr
