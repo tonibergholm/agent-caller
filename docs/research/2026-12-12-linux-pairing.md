@@ -245,6 +245,43 @@ status reported one open, answerable request. Both SIGTERM and SIGKILL
 released it with exit code zero and empty stdout. No shim returned a
 decision. A live provider still needs to demonstrate the terminal dialog.
 
+### Choosing the pairing address
+
+On 12 December 2026 we ran the published v0.10.0 Linux x86-64 daemon
+and a development build with separate temporary configuration directories.
+Their SHA-256 digests were
+`f0a7a1ff3358a5eed2965187121e42ee0a3519efebac127fb78acec18aa16fbf`
+and `fec68e1c9db2f4a14e89a43fa8542dbb283bf546a88bce456d85c9841aa2ef3c`
+(tree `a340ff5ee01a9aa81c1398dcd5cc457e805f00a5`).
+
+On each build, after initialization and again after client token rotation,
+`acd pair` printed the same line as explicitly passing the host's MagicDNS
+name. Passing the host's Tailscale IPv4 or IPv6 address selected that
+address and preserved the port, pin and token for that run.
+
+In a separate offline container without the Tailscale CLI, both builds
+failed automatic discovery with empty stdout and suggested `--host`.
+The explicit IPv4 example in the [pairing guide](../guides/pair-a-remote-machine.md)
+produced a pairing line. These checks cover line generation only. They
+did not establish a connection to the example address.
+
+### Answering across two hosts over Tailscale IPv6
+
+On 12 December 2026 the development daemon above listened on the Omarchy
+host's Tailscale IPv6 address only (Linux 7.3.6-arch1-4-t2, Tailscale
+1.104.7). We passed that literal address to `acd pair --host`. A Linux VM
+(7.0.0-1021-gcp, Tailscale 1.106.5) ran the inbox service from the same
+tree in a non-root container with a private D-Bus session and GNOME
+keyring. Its x86-64 release-profile `acd-inbox` SHA-256 was
+`51a56b8363116b336c492b965dc94c2927b241bfb1fe5382df310a89a8993baf`.
+
+The VM inbox paired over TLS and reported the remote machine online.
+We selected Green through the inbox service socket using the displayed
+request ID and revision. The Omarchy demo printed “Demo received Green.”
+and “Receipt accepted by acd.” The VM inbox reported “Answer confirmed”.
+We removed the temporary configuration, container and copied daemon.
+This exercised the service without a graphical panel or physical keyboard.
+
 ## Published v0.10.0 baseline
 
 On 12 December 2026 the four CLI archives and the Mac disk image matched

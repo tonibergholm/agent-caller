@@ -49,6 +49,11 @@ before acknowledgement. The restarted daemon did not replay the answer
 during observation. The suspended VM inbox resumed with a read-only card.
 Repeat with graphical inboxes, physical sleep and candidate artifacts.
 
+The [IPv6 pairing run](../../research/2026-12-12-linux-pairing.md#answering-across-two-hosts-over-tailscale-ipv6)
+confirmed an answer across two hosts. In [five upgrade combinations](../../research/2026-12-12-producer-receipts.md#upgrade-order-over-tailscale-ipv6),
+the daemon needed the receipt change to retain the confirmed card, even
+when the inbox had already been upgraded.
+
 The following checks ran on one host.
 
 | Check | Observed | Still to prove |
@@ -56,6 +61,25 @@ The following checks ran on one host.
 | [Pairing and recovery](https://github.com/tonibergholm/agent-caller/pull/181) | Two daemons asked identical questions. Cancelling the paired answer left the local one intact. The inbox recovered after restart and re-pairing. Upgrading v0.9.0 Claude hooks preserved unrelated settings. | Interactive keyring unlock, desktop focus and real terminal fallback. |
 | [Two inboxes](https://github.com/tonibergholm/agent-caller/pull/184) | The producer received one choice. After acknowledgement the winner saw “Answer confirmed” and the other inbox saw “Answered from another inbox”. Restarting the daemon before acknowledgement caused no automatic resubmission. | Race the terminal and both graphical inboxes. Check sleep and reconnect. |
 | [Paired versions](https://github.com/tonibergholm/agent-caller/pull/185) | All six Linux pairs answered options over loopback TLS. Four herdr fixture follow-ups arrived once. Both newer daemons refused the v0.9.0 inbox's follow-up and sent no prompt. The v0.10.0 cross-architecture checks used emulated ARM. | Native ARM, real herdr sessions and remote clients on candidate builds. |
+
+### T3 approval races with a simulated provider
+
+On December 12 we ran the two opt-in T3 tests against FakeT3 with a
+fresh synthetic command approval per case. Two direct responses with
+opposite decisions produced one winner. When the direct client went
+first, the daemon attributed the decline to the terminal. When the inbox
+went first, it attributed the acceptance to the inbox. In one simultaneous
+run, attribution matched the winning decision. We still need a real T3
+approval and a check of the linked environment and thread.
+
+The offline, non-root container ran Debian 12 x86-64 on Linux
+7.0.0-1021-gcp with rustc 1.100.1. The test binary used the real daemon
+over its Unix socket.
+
+| Binary | Commit | SHA-256 |
+|---|---|---|
+| `t3_live` | `f19fd3e60db5a8649ddaa9a13b7c31118a26ac9f` | `7031adc8b3a8c426e4559dfce3bbb66b387db4ca4984df31ded64b39d6ff1c17` |
+| Debug `acd` | `6427cb696db29f9535df865174d757f1596ba63a` | `ae3d1115dcaae04a1e1da7223451c74ed3d6ed00867cb63f6b3babfd1a7bd1c6` |
 
 ## What existed at the baseline and what evidence was missing
 
