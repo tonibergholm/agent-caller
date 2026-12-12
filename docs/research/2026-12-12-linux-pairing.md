@@ -171,6 +171,23 @@ remote Blue and acknowledged local Blue and remote Green over loopback.
 Rollback restored both original hashes. The container lacked `gh`, so
 the installer skipped provenance checks. The local archive was unpublished.
 
+### Fresh home with default settings
+
+In a separate offline, non-root container, the installer verified the
+local archive checksum and installed both binaries in `~/.local/bin`.
+We ran `acd init` without `ACD_CONFIG_DIR` and left the generated
+configuration unchanged. `acd service install --print` printed a unit
+without writing it. We ran `acd run` and `acd-inbox serve` in the
+foreground without Tailscale. The running daemon's `/proc/<pid>/exe
+--version` matched the installed binary's version.
+
+With `acd demo` waiting, plain status included the machine name, request
+ID and question. `acd status --redacted` omitted all three and the home
+path, and reported one open request. The inbox service selected Green.
+The producer received Green and reported an accepted acknowledgement.
+Redacted status then showed zero open requests. This automated run
+did not exercise systemd startup or independent user onboarding.
+
 ## Published v0.10.0 baseline
 
 On 12 December 2026 the four CLI archives and the Mac disk image matched
