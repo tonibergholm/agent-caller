@@ -497,6 +497,16 @@ const bashCard = (evidence?: { type: "command"; command: string; cwd: string }[]
   return c;
 };
 
+test("the agent and command directories are labelled separately even when equal", () => {
+  for (const cwd of ["/work/app", "/other/app"]) {
+    const c = bashCard([{ type: "command", command: "npm test\n&& npm run lint", cwd }]);
+    const { container, unmount } = render(Card, props(c));
+    expect(container.querySelector(".cwd-path")?.textContent).toBe(cwd);
+    expect(container.querySelector(".path")?.textContent).toBe("Agent /work/app");
+    unmount();
+  }
+});
+
 test("command evidence puts the cwd on the command it belongs to", () => {
   const { container } = render(Card, props(bashCard([{ type: "command", command: "npm test\n&& npm run lint", cwd: "/srv/app" }])));
   const block = container.querySelector(".detail")!;

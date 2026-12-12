@@ -380,6 +380,15 @@ Item {
             }
 
             Label {
+                visible: cardItem.card.group === "request" && !!cardItem.card.agent.cwd
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: cardItem.inbox.muted
+                font.pixelSize: Commons.Style.font.bodySmall
+                text: "Agent " + (cardItem.card.agent.cwd || "")
+            }
+
+            Label {
                 visible: cardItem.card.agent.pending !== null
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap

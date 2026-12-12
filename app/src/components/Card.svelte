@@ -134,7 +134,9 @@
     {#if place}<span class="project" title={mobile ? undefined : (card.agent.cwd ?? undefined)}>{place}</span>{/if}
     <span class="tag">{typeTag(card)}</span>
   </div>
-  {#if mobile && card.agent.cwd}<div class="path">{card.agent.cwd}</div>{/if}
+  {#if card.agent.cwd}
+    <div class="path">{mobile ? "" : "Agent "}{card.agent.cwd}</div>
+  {/if}
   {#if card.agent.last_message}
     <div class="last">{card.agent.last_message}</div>
   {/if}
@@ -562,13 +564,14 @@
       transform: rotate(360deg);
     }
   }
-  /* Touch layout (iOS build): full-width options with the rule below, 44 pt
-     targets, and text that wraps instead of being cut off or hidden in a tooltip. */
   .path {
     font: 400 11px/1.3 var(--font-mono);
     color: var(--text-dim);
+    white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+  /* Touch layout (iOS build): full-width options with the rule below, 44 pt
+     targets, and text that wraps instead of being cut off or hidden in a tooltip. */
   .card.mobile .title {
     overflow: visible;
     white-space: normal;

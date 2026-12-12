@@ -21,6 +21,11 @@ config and the `acd/1` protocol may change without a major version bump.
   A resolved prompt immediately stops accepting answers even if the next
   agent update is delayed.
 
+### Changed
+
+- Mac and Omarchy request cards show the agent's directory when available,
+  even when two worktrees share a project name.
+
 ## [0.10.0] - 2026-12-11
 
 Update `acd`, the Mac app, `acd-inbox` and the Omarchy plugin together: an

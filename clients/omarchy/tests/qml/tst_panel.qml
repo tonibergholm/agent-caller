@@ -118,6 +118,19 @@ TestCase {
         return descendants(item).filter(o => o.enabled !== undefined && o.containsMouse !== undefined && o.parent && o.parent.text !== undefined && /^\d\. /.test(o.parent.text));
     }
 
+    function test_worktree_paths_are_visible_on_identical_prompts() {
+        const a = card("m1/a", "npm test");
+        const b = card("m1/b", "npm test");
+        b.agent.cwd = "/other/<b>/api";
+        const t = make([a, b], 600);
+        for (const c of [a, b]) {
+            const labels = descendants(t.panel.cardItemFor(c.key)).filter(o => o.text === "Agent " + c.agent.cwd);
+            compare(labels.length, 1);
+            verify(labels[0].visible);
+            compare(labels[0].textFormat, Text.PlainText);
+        }
+    }
+
     // (a) A card taller than the panel is read-only and says so.
     function test_too_tall_card_is_read_only() {
         const t = make([card("m1/tall", longDetail())], 200);

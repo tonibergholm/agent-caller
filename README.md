@@ -80,9 +80,12 @@ preview. These screenshots contain fixture data, not live sessions.
 - Filters the inbox by machine and optionally shows idle agents, T3
   subagent threads and agents known only through hooks.
 - Sends free-text follow-ups to idle or finished agents.
+- Shows the agent's directory on Mac and Omarchy request cards when
+  supplied, so you can tell worktrees apart without hovering. On Mac,
+  a separate `cwd` beside a command identifies where that command runs
+  when the source provides matching evidence.
 - Offers "Yes, always" for Claude `Bash` permissions, showing the exact
-  rule it will save. A `Bash` card shows the command with the directory it
-  runs in.
+  rule it will save.
 - Says whether an answer landed: "Sent. Waiting for the agent to confirm.",
   then "Answer confirmed", "Answered from another inbox", "Answered.
   Inbox unknown." or "Not confirmed. Check the terminal."
