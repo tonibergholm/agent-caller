@@ -11,12 +11,18 @@ static VOICE_SHORTCUT: Mutex<Option<Shortcut>> = Mutex::new(None);
 pub enum Fired {
     Panel,
     Voice,
+    Ignore,
 }
 
-/// Which action a pressed shortcut belongs to. Anything but the voice
-/// toggle keeps toggling the panel, as before.
-pub fn route(fired: &Shortcut, voice: Option<Shortcut>) -> Fired {
-    if voice.as_ref() == Some(fired) { Fired::Voice } else { Fired::Panel }
+/// An old registration can still fire after unregister failed.
+fn route(fired: &Shortcut, voice: Option<Shortcut>, panel: Option<Shortcut>) -> Fired {
+    if voice.as_ref() == Some(fired) {
+        Fired::Voice
+    } else if panel.as_ref() == Some(fired) {
+        Fired::Panel
+    } else {
+        Fired::Ignore
+    }
 }
 
 pub fn voice_shortcut() -> Option<Shortcut> {
@@ -65,13 +71,22 @@ pub fn apply_voice(app: &AppHandle, hotkey: Option<&str>) -> Result<(), String> 
     Ok(())
 }
 
+fn route_press(shortcut: &Shortcut) -> Fired {
+    // Registration may be waiting on the worker dispatching this event.
+    let (Ok(voice), Ok(panel)) = (VOICE_SHORTCUT.try_lock(), CURRENT_SHORTCUT.try_lock()) else {
+        return Fired::Ignore;
+    };
+    route(shortcut, *voice, *panel)
+}
+
 pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     tauri_plugin_global_shortcut::Builder::new()
         .with_handler(|app, shortcut, event| {
             if event.state != ShortcutState::Pressed {
                 return;
             }
-            match route(shortcut, voice_shortcut()) {
+            match route_press(shortcut) {
+                Fired::Ignore => {}
                 Fired::Voice => {
                     tracing::info!("voice shortcut pressed");
                     #[cfg(target_os = "macos")]
@@ -148,7 +163,7 @@ fn parse_shortcut(hotkey: &str) -> Result<Shortcut, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Fired, check_voice, conflicts, parse_shortcut, route};
+    use super::{CURRENT_SHORTCUT, Fired, check_voice, conflicts, parse_shortcut, route, route_press};
 
     #[test]
     fn parses_new_shortcut_before_any_registration_change() {
@@ -163,9 +178,15 @@ mod tests {
     fn only_the_voice_shortcut_triggers_voice() {
         let voice = parse_shortcut("Control+Alt+V").unwrap();
         let panel = parse_shortcut("Control+Alt+Space").unwrap();
-        assert_eq!(route(&voice, Some(voice)), Fired::Voice);
-        assert_eq!(route(&panel, Some(voice)), Fired::Panel);
-        assert_eq!(route(&panel, None), Fired::Panel);
+        let next = parse_shortcut("Control+Alt+M").unwrap();
+        assert_eq!(route(&voice, Some(voice), Some(panel)), Fired::Voice);
+        assert_eq!(route(&panel, Some(voice), Some(panel)), Fired::Panel);
+        assert_eq!(route(&panel, None, Some(panel)), Fired::Panel);
+        assert_eq!(route(&voice, Some(next), Some(panel)), Fired::Ignore);
+        assert_eq!(route(&voice, None, Some(panel)), Fired::Ignore);
+        assert_eq!(route(&panel, Some(voice), None), Fired::Ignore);
+        let _registration = CURRENT_SHORTCUT.lock().unwrap();
+        assert_eq!(route_press(&panel), Fired::Ignore);
     }
 
     /// Plan S12: the two shortcuts can never be the same.
