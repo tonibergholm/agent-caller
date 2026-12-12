@@ -85,6 +85,18 @@ commands. The version remained 0.10.0.
   Rollback restored both published executable hashes. The container
   lacked `gh`, so the installer skipped attestation verification.
 
+### Running and installed versions
+
+On systemd 259 we started the v0.9.0 daemon under a temporary user unit
+on loopback. We replaced its executable with published v0.10.0, then
+the combined build, then published v0.10.0 again. Before the first
+restart, the installed executable reported 0.10.0 while the running one
+reported 0.9.0. Before the next two restarts, both reported 0.10.0 but
+their SHA-256 hashes differed. After each restart, the PID changed,
+`/proc/<pid>/exe` matched the installed file byte for byte and the
+development CLI connected with `acd status --redacted`. We removed the
+unit and temporary configuration. This did not test login or reboot.
+
 ## Linux architectures
 
 The published v0.10.0 binaries also passed the same three steps across

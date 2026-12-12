@@ -127,10 +127,15 @@ systemd user service, check the executable of its running process too.
 pid=$(systemctl --user show acd.service --property=MainPID --value)
 if [ "$pid" -gt 0 ]; then
     "/proc/$pid/exe" --version
+    sha256sum "$(command -v acd)" "/proc/$pid/exe"
 else
     systemctl --user status acd.service
 fi
 ```
+
+Two builds can report the same version. If the hashes differ, check
+which executable the service starts with `systemctl --user cat acd.service`.
+After upgrading that executable, restart the service and check again.
 
 Compare the running versions with the [tested pairs](../research/2026-12-12-paired-versions.md).
 The 0.9.0 inbox can answer a question yet fail to send a follow-up to a
