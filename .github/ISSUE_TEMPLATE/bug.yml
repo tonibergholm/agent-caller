@@ -1,0 +1,29 @@
+name: Bug report
+description: Reproduce an unexpected result with sample data.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. [Report security problems privately](https://github.com/tonibergholm/agent-caller/security/advisories/new).
+        Never paste tokens, pairing lines, plain acd status output or real agent conversations.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Versions and layout
+      description: Give the daemon and inbox versions, operating systems, agent and connection type. Use invented machine names.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps using sample data
+      description: Replace private paths, commands and prompts with invented examples.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual results
+      description: Include what the inbox and source each showed. Leave out raw logs and private screenshots.
+    validations:
+      required: true

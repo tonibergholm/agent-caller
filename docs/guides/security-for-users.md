@@ -125,5 +125,5 @@ open. See [docs/push.md](../push.md) and the
 
 ## Report a problem
 
-Open a GitHub issue titled "Security: contact request" with no details. Do not
-post a vulnerability in public. See [SECURITY.md](../../SECURITY.md).
+Use the [private reporting instructions](../../SECURITY.md#report-a-problem).
+Keep details out of public issues.
