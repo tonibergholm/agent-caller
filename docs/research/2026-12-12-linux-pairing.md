@@ -39,6 +39,42 @@ had an unrelated `Stop` command. After hook installation, the installed
 and wrote nothing to stdout. Uninstall restored the original JSON content
 for both tools. No real agent dialog was present.
 
+## Published downloads, upgrade and rollback
+
+In a separate run on the same platform, both Linux archives from
+[v0.10.0](https://github.com/tonibergholm/agent-caller/releases/tag/v0.10.0)
+matched the published SHA256SUMS. GitHub CLI 2.107.0 verified each public
+attestation bundle against the archive, repository, signer workflow
+`.github/workflows/release.yml`, ref `refs/tags/v0.10.0` and source digest
+`5260263616334639a0b9ce8e9f1689ac6ee63689`. Only x86_64 was executed.
+
+| Linux archive | SHA-256 |
+|---|---|
+| x86_64 | `4d3c5e2d31e96f2ab3ad663fd927eccc6b306cf0650d1d930816bbb2af23902c` |
+| aarch64 | `c17bd0a686c9df1b172dcf1a809b782f23b6ede3bb529d95e29130f94ac27593` |
+
+1. In a fresh non-root home, install the verified archive with
+   `sh scripts/install.sh --version 0.10.0 --from-dir DIR`. The offline
+   installer checked the checksum. Attestation verification ran separately
+   before installation. Initialize and pair the two daemons as above.
+2. Stop both daemons and the inbox. Replace both executables with the
+   locked development build of [063070b7](https://github.com/tonibergholm/agent-caller/commit/063070b7de968e3005f005d83a6e5313d34b38a0)
+   and restart them. Keep the same home, keyring and configuration.
+3. Stop all three processes again. Reinstall the original archive with
+   the same command and restart. Compare both installed hashes to step 1.
+
+| Stage | acd SHA-256 | acd-inbox SHA-256 |
+|---|---|---|
+| Clean and rollback | `f0a7a1ff3358a5eed2965187121e42ee0a3519efebac127fb78acec18aa16fbf` | `08b71f7456158ae5028785196c4209b7e22ee3a4517dff740b74219166290a16` |
+| Upgrade | `628eb095e08e5996660351b6c3009997e13e66f2eb99ef597ee1e8f4b36a017a` | `903a6b2a75ce47e336137fe71de929bef91083fdbec0b9a134c3e80b59c5ac95` |
+
+At each stage the same paired machine came online. Cancelling Blue on
+the paired machine succeeded. The local producer received Blue and the
+paired producer received Green, both with accepted acknowledgements.
+The producer was always `acd demo` from 063070b7 because the published
+version lacks that command. This tests a development upgrade, not a
+packaged 1.0 candidate or a systemd service upgrade.
+
 ## Still open
 
 This run exercised one inbox service and two daemon processes on the
