@@ -28,10 +28,11 @@ job attests the build provenance of the archives, the dmg and `SHA256SUMS`
 
 Notes on the choices:
 
-- The Linux builds run on native runners, not cross images. `acd` and
-  `acd-inbox` need only glibc. `acd-inbox` uses `zbus`, which is pure Rust,
-  so no `libdbus` is linked. The `ubuntu-22.04` runners set the glibc floor
-  at 2.35.
+- The Linux builds run on native runners. Allow for glibc 2.35 (the
+  Ubuntu 22.04 build environment) and the GCC runtime `libgcc_s.so.1`.
+  Both [v0.10.0 Linux archives](research/2026-12-12-paired-versions.md#linux-architectures)
+  require that library. `acd-inbox` uses the Rust crate `zbus` and does
+  not link `libdbus`.
 - The dmg covers Apple silicon only. `app/src-tauri/build.rs` builds the
   Swift voice bridge for the host architecture and passes no target triple.
   An x86_64 app build is therefore untested. Add it after a build succeeds.
