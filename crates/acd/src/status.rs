@@ -198,7 +198,10 @@ fn summary(out: &mut impl std::io::Write, agents: &[Agent]) -> Result<()> {
     if waits > 0 {
         writeln!(out, "waiting for input without a request: {waits}. Continue in the source app.")?;
     }
-    if agents.iter().any(|a| a.source == Source::Hooks && a.pending.as_ref().is_some_and(|r|
+    if agents.iter().any(Agent::has_hooks_only_question) {
+        writeln!(out, "A Claude question has no linked herdr pane in the inbox. Answer in the terminal.")?;
+    }
+    if agents.iter().any(|a| a.source == Source::Hooks && !a.has_hooks_only_question() && a.pending.as_ref().is_some_and(|r|
         r.status == RequestStatus::Open && r.answer_path == AnswerPath::None)) {
         writeln!(out, "Read-only hook request. Answer in the terminal. For key replies, check that herdr can match the pane and dialog.")?;
     }
@@ -250,6 +253,31 @@ mod tests {
         assert!(report.contains("needs you: 2, open requests: 1, read-only: 1"));
         assert!(report.contains("waiting for input without a request: 1"));
         assert!(report.contains("match the pane"));
+        assert!(!report.contains("no linked herdr pane"));
+    }
+
+    #[test]
+    fn separate_read_only_hooks_keep_both_hints() {
+        let snapshot: serde_json::Value = serde_json::from_str(
+            include_str!("../../acd-protocol/examples/server/snapshot.json")
+        ).unwrap();
+        let mut a: Agent = serde_json::from_value(snapshot["agents"][0].clone()).unwrap();
+        a.source = Source::Hooks;
+        a.kind = acd_protocol::AgentKind::Claude;
+        let r = a.pending.as_mut().unwrap();
+        r.status = RequestStatus::Open;
+        r.kind = acd_protocol::RequestKind::Question;
+        let mut permission = a.clone();
+        permission.id = "second".into();
+        let r = permission.pending.as_mut().unwrap();
+        r.agent_id = permission.id.clone();
+        r.id = "second-request".into();
+        r.kind = acd_protocol::RequestKind::Permission;
+        let mut out = Vec::new();
+        summary(&mut out, &[a, permission]).unwrap();
+        let report = String::from_utf8(out).unwrap();
+        assert!(report.contains("no linked herdr pane"));
+        assert!(report.contains("match the pane and dialog"));
     }
 
     #[tokio::test]
