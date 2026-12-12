@@ -49,6 +49,12 @@ Dependabot groups all npm and Cargo updates for these two shells into
 one weekly PR. Review the other dependencies in that PR too. Restricting
 the group to Tauri packages would skip routine updates for the rest.
 
+The [first group](https://github.com/tonibergholm/agent-caller/pull/176)
+updated both Rust shells and the shared frontend. It also changed a
+dependency in `crates/acd-app-core`. When that happens, check the root
+and `apps/android` Cargo locks too. Run `npm ci` in `app` to catch peer
+conflicts such as a TypeScript major that `svelte-check` cannot use.
+
 Run `python3 scripts/check-tauri.py` from the root with Python 3.11+.
 This catches drift before compilation in the portability job. The Mac
 job still runs the CLI's own version check during `tauri build` at the
