@@ -176,7 +176,8 @@ export function machineChips(view, settings) {
         else if (e.secret === "unreadable") status = "unreadable";
         else if (e.secret === "unknown") status = "unknown";
       }
-      return { key: m.key, name: m.name, status, label: CHIP_TEXT[status] };
+      const rejected = m.status.kind === "auth_failed" && e?.endpoint.kind === "tcp" && e.secret === "ok";
+      return { key: m.key, name: m.name, status, label: rejected ? "Auth failed. Pair again" : CHIP_TEXT[status] };
     });
 }
 
@@ -190,6 +191,10 @@ export function machineNotes(view, filter) {
       notes.push(m.name + ": Update the inbox and daemon together, then reconnect.");
     } else if (m.status.kind === "offline") {
       notes.push(m.name + ": Check the connection and that acd is running. Retry in Settings.");
+    } else if (m.status.kind === "identity_changed") {
+      notes.push(m.name + ": Server identity changed. Verify the change on the host before pairing again.");
+    } else if (m.status.kind === "local_unavailable" || (m.is_local && m.status.kind === "auth_failed")) {
+      notes.push(m.name + ": " + m.status.message);
     }
   }
   return notes;

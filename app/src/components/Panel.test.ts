@@ -262,7 +262,9 @@ test("each machine gets a status dot; a failed one also shows its reason", () =>
   expect(dots[1].getAttribute("title")).toBe("box: offline: refused");
   expect(dots[2].getAttribute("title")).toBe("ok: online");
   const alerts = [...container.querySelectorAll(".machine-alert")].map((a) => a.textContent?.trim());
-  expect(alerts).toEqual(["local: local unavailable: socket missing", "box: offline: refused"]);
+  expect(alerts[0]).toBe("local: local unavailable: socket missing");
+  expect(alerts[1]).toMatch(/^box: offline: refused.*Retry in Settings\.$/s);
+  expect(alerts).toHaveLength(2);
 });
 
 test("a duplicate machine entry gets no dot and no filter chip", () => {

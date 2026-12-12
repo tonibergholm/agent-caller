@@ -403,6 +403,7 @@
     {@const reason = statusReason(m.status)}
     <div class="machine-alert" role="status" data-status={m.status.kind}>
       {m.name}: {statusKind(m.status)}{#if reason}<span class="reason">: {reason}</span>{/if}
+      {#if m.status.kind === "offline"}<div>Check the connection and that acd is running. Retry in Settings.</div>{/if}
     </div>
   {/each}
   <!-- What a source on a reachable machine reports (a degraded T3, a token about

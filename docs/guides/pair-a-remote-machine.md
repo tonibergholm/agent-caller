@@ -10,7 +10,7 @@ runs on the machine you sit at.
 cargo install --path crates/acd --locked   # or install a release
 acd init
 acd service install
-acd pair --host <machine>.<tailnet>.ts.net
+acd pair
 ```
 
 `acd pair` prints one line:
@@ -19,10 +19,11 @@ acd pair --host <machine>.<tailnet>.ts.net
 acd://<host>:47800?pin=sha256:<43 characters>#<client token>
 ```
 
-- The host is what you passed to `--host`. Without `--host`, `acd` asks the
-  Tailscale CLI for this machine's name (`tailscale status --json`) and uses
-  its DNS name, or its first Tailscale address. If the CLI is missing it
-  fails with `Tailscale CLI not found` and you pass `--host`.
+- `acd` asks the Tailscale CLI for this machine's DNS name
+  (`tailscale status --json`) and falls back to its first Tailscale address.
+  If the CLI is missing or the name doesn't resolve on the inbox machine,
+  run `acd pair --host 100.101.102.103`, replacing the example address
+  with the remote machine's Tailscale IP.
 - The port is `port` in `config.toml` (default 47800).
 - The **pin** is the SHA-256 digest of the certificate's DER-encoded
   SubjectPublicKeyInfo (SPKI). The client connects over TLS 1.3 and
@@ -37,7 +38,8 @@ connections for `acd` if the firewall asks.
 ## On your machine
 
 - **Mac app:** copy the line, open settings, click **Add from clipboard**,
-  check the address and certificate pin it shows, then click **Add machine**.
+  check the address and certificate pin prefix against the terminal output,
+  then click **Add machine** without changing the clipboard.
 - **Omarchy:** paste the line into the panel's settings and press Add.
 - **iOS and Android:** see [ios-and-android.md](ios-and-android.md).
 
@@ -47,15 +49,20 @@ Tailscale name or address." A malformed line fails with "That is not an acd
 pairing line. Run `acd pair` on the machine and copy its output."
 
 The token is stored in the Keychain (Mac, iOS), the Secret Service keyring
-(Omarchy) or a Keystore-wrapped file (Android). The Mac app and iOS clear the clipboard once the machine is saved; a failed import leaves the line there for another try.
+(Omarchy) or a Keystore-wrapped file (Android). The Mac and iOS apps try to
+clear the clipboard after saving. A failed import leaves the line available
+for another try. Clear it yourself if it remains when you're done.
 
 ## Rotate the token
 
-Do this when you think the line leaked, or on a schedule.
+Do this if you lose a paired device or think the line leaked. Removing a
+machine from one inbox only forgets it there. Every inbox paired to that
+host shares the same token. Repeat rotation on each host the lost device
+could reach. Keep the new token and pairing line private.
 
 ```sh
 acd token rotate client     # prints the new token (not a pairing line)
-acd pair --host <machine>.<tailnet>.ts.net
+acd pair
 ```
 
 The daemon re-reads `client.token` every 2 seconds. It closes every client

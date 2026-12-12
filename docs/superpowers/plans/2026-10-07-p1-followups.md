@@ -409,8 +409,6 @@ Steps 3 and 4 (final review, 2026-10-13):
 
 Open test work:
 
-- Task 1: some CLI tests inherit stdout and print throwaway tokens (for
-  example `acd init`, `token rotate`); capture the output in the harness.
 - Task 8: the brief's tests for the full event queue, disconnected holds and
   churn were defective (a dropped `Held` temporary; closing before the server
   accepted). Hook-endpoint tests must use the `settle` and `hold_and_close`
@@ -524,6 +522,11 @@ Historical flakes, not reproduced in the 2026-10 audit:
   `hooks::claude_sessions::tests::the_system_check_recognises_this_process`.
 
 ## Removed as fixed
+
+On 2026-12-12, the CLI tests captured output from `acd init` and
+`acd token rotate client` (d9bd3b36). The Linux and macOS jobs in
+[run 49004772362](https://github.com/tonibergholm/agent-caller/actions/runs/49004772362)
+passed both tests without printing the temporary client tokens.
 
 Checked in code on 2026-11-04.
 
