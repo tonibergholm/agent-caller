@@ -34,8 +34,8 @@ the same daemon. The protocol is in
 > binaries are unsigned. From 0.10.0, every release file carries a GitHub
 > build attestation, which `scripts/install.sh` checks when `gh` is installed and
 > signed in.
-> Windows and Android are not supported yet. See [docs/release.md](docs/release.md). You can also
-> build from source.
+> Check the [support table and upgrade window](docs/support.md) before
+> choosing a platform. You can also build from source.
 > Expect breaking changes to the config and protocol before 1.0.
 
 ## Try it without a coding agent
@@ -477,9 +477,10 @@ daemon under `/tmp/ace2e`. It makes model calls, so run it only from an
 interactive session. Read [`tests/e2e/README.md`](tests/e2e/README.md)
 first.
 
-Contributor rules are in [`CLAUDE.md`](CLAUDE.md). The short version:
-every behavior change needs a test, a fix needs a test that fails without
-it, and the workspace is not run through `cargo fmt` yet.
+See [Contributing](CONTRIBUTING.md) for a first change using fixtures,
+platform checks and how to share a safe reproduction. Follow the
+[code of conduct](CODE_OF_CONDUCT.md) and
+[report security problems privately](SECURITY.md#report-a-problem).
 
 ## Not in v1
 

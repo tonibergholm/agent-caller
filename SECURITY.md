@@ -61,6 +61,11 @@ Reviews: [core](docs/research/2026-11-03-security-review-core.md),
 
 ## Report a problem
 
-Open a GitHub issue titled "Security: contact request" with no details, and
-the maintainer will arrange a private channel. Do not post the vulnerability
-in public. GitHub private vulnerability reporting is off for this repository.
+Use [GitHub private vulnerability reporting](https://github.com/tonibergholm/agent-caller/security/advisories/new).
+Include the affected versions, impact and minimal steps using synthetic
+data. Keep tokens, pairing lines, private prompts and real terminal captures
+out of reports. Do not post details in a public issue or pull request.
+
+If you cannot access the form, open an issue titled "Security contact
+request" with no details to arrange a private channel. If credentials were
+exposed, [rotate them](docs/guides/security-for-users.md#if-a-token-leaks).
