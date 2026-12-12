@@ -22,7 +22,7 @@ use independent of Tailscale. Document Tailscale as the supported remote path.
 ## Progress since the baseline
 
 - [#158](https://github.com/tonibergholm/agent-caller/pull/158) merged
-  request-bound receipts. Live multi-client recovery remains to be verified.
+  request-bound receipts. Desktop recovery still needs a live run.
 - [#159](https://github.com/tonibergholm/agent-caller/pull/159) merged
   `acd demo`, `acd status --redacted` and the [setup recipes](../../guides/setup.md).
   Independent onboarding trials remain open.
@@ -38,7 +38,18 @@ use independent of Tailscale. Document Tailscale as the supported remote path.
   The October roadmap now archives the December dependency batch.
 - [Mixed-version checks](../../research/2026-12-12-mixed-versions.md)
   passed for one external option on Linux in both directions between
-  v0.9.0, v0.10.0 and 5c1ed9da. Follow-ups and remote clients remain open.
+  v0.9.0, v0.10.0 and 5c1ed9da.
+
+### Linux evidence from the December 12 branches
+
+These runs used isolated processes on one host. Repeat them with the
+release candidate on two machines over Tailscale.
+
+| Check | Observed | Still to prove |
+|---|---|---|
+| [Pairing and recovery](https://github.com/tonibergholm/agent-caller/pull/181) | Two daemons asked identical questions. Cancelling the paired answer left the local one intact. The inbox recovered after restart and re-pairing. Upgrading v0.9.0 Claude hooks preserved unrelated settings. | Interactive keyring unlock, desktop focus and real terminal fallback. |
+| [Two inboxes](https://github.com/tonibergholm/agent-caller/pull/184) | The producer received one choice. After acknowledgement the winner saw “Answer confirmed” and the other inbox saw “Answered from another inbox”. Restarting the daemon before acknowledgement caused no automatic resubmission. | Race the terminal and both graphical inboxes. Check sleep and reconnect. |
+| [Paired versions](https://github.com/tonibergholm/agent-caller/pull/185) | All six Linux pairs answered options over loopback TLS. Four herdr fixture follow-ups arrived once. Both newer daemons refused the v0.9.0 inbox's follow-up and sent no prompt. The v0.10.0 cross-architecture checks used emulated ARM. | Native ARM, real herdr sessions and remote clients on candidate builds. |
 
 ## What existed at the baseline and what evidence was missing
 
@@ -95,10 +106,11 @@ includes the sample preview and acknowledged demo. The three setup recipes
 cover a Mac, remote Linux over Tailscale and identical repos on two hosts.
 [Redacted status](../../../crates/acd/src/status.rs) reports local source
 states, input waits and a protocol upgrade hint without private text.
+Since [#167](https://github.com/tonibergholm/agent-caller/pull/167), a Claude
+question with hooks alone gets a specific missing-pane hint. Other read-only
+hook requests retain their own pane and dialog guidance in the same report.
 
-**Remaining diagnostics.** A read-only hook request alone cannot prove
-that a herdr binding is missing. Surface a specific reason when the adapter
-can establish it. Verify the next steps for unavailable sources and
+**Remaining diagnostics.** Verify the next steps for unavailable sources and
 incompatible or disconnected peers in each inbox. Remote connectivity
 belongs in the client because local status cannot observe other hosts.
 
@@ -131,11 +143,15 @@ on PRs and live provider cases for release candidates.
   follow-ups and remote clients. Keep the [upgrade boundary](../../support.md)
   explicit. The [schema](../../../crates/acd-protocol/schema/client.schema.json)
   can parse an omitted revision while the modern daemon rejects that
-  answer. Test capability rules alongside schema examples. Show an upgrade
+  answer. [The example test](https://github.com/tonibergholm/agent-caller/pull/187)
+  checks advertised capabilities, request identity, revision, option and
+  resolution together. Show an upgrade
   hint instead of offering a known-incompatible action. Never weaken request binding.
 - [Tauri checks](../../release.md#updating-tauri) landed in #162, including
-  the final native packaging check. Verify the first scheduled Dependabot
-  group includes both shells and unrelated updates when available.
+  the final native packaging check. [The first Dependabot group](https://github.com/tonibergholm/agent-caller/pull/176)
+  included both shells, the shared frontend and unrelated updates.
+  Check root and Android locks after shared crate changes and run `npm ci`
+  to catch incompatible TypeScript upgrades.
 
 ### 5. Ship a candidate and decide
 
