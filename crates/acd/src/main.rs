@@ -1,6 +1,7 @@
 mod bind;
 mod config;
 mod daemon;
+mod demo;
 mod hook_shim;
 mod hook_token;
 mod hooks_install;
@@ -37,7 +38,13 @@ enum Cmd {
     /// Run the daemon in the foreground.
     Run,
     /// Show sources, agents and open requests of the local daemon.
-    Status,
+    Status {
+        /// Share counts and source states without names, paths or prompts.
+        #[arg(long)]
+        redacted: bool,
+    },
+    /// Ask a harmless sample question in connected inboxes.
+    Demo,
     /// Token management.
     Token {
         #[command(subcommand)]
@@ -179,6 +186,15 @@ fn main() {
     if args.get(1).is_some_and(|a| a == "hook") {
         std::process::exit(hook_shim::main(&args[2..]));
     }
+    let cli = Cli::parse();
+    // Keep tracing and the usual error chain out of shareable reports.
+    if matches!(cli.cmd, Cmd::Status { redacted: true }) {
+        if let Err(e) = real_main(cli) {
+            eprintln!("acd: {}", status::safe_error(&e));
+            std::process::exit(1);
+        }
+        return;
+    }
     use tracing_subscriber::prelude::*;
     let env =
         tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into());
@@ -187,17 +203,17 @@ fn main() {
         .with(env)
         .with(tracing_subscriber::filter::filter_fn(below_frame_logging))
         .init();
-    if let Err(e) = real_main() {
+    if let Err(e) = real_main(cli) {
         eprintln!("acd: {e:#}");
         std::process::exit(1);
     }
 }
 
-fn real_main() -> Result<()> {
-    let cli = Cli::parse();
+fn real_main(cli: Cli) -> Result<()> {
     let dir = paths::config_dir()?;
     match cli.cmd {
         Cmd::Init { force } => init(&dir, force),
+        Cmd::Demo => demo::run(&dir),
         Cmd::Token {
             cmd:
                 TokenCmd::Rotate {
@@ -419,7 +435,7 @@ fn real_main() -> Result<()> {
             }
             Ok(())
         }
-        Cmd::Status => tokio::runtime::Runtime::new()?.block_on(status::status(&dir)),
+        Cmd::Status { redacted } => tokio::runtime::Runtime::new()?.block_on(status::status(&dir, redacted)),
     }
 }
 

@@ -2,7 +2,10 @@ use std::io::Write as _;
 use std::path::Path;
 use std::time::Duration;
 
-use acd_protocol::{Agent, ClientInfo, ClientMessage, PROTOCOL, ServerMessage, decode_server};
+use acd_protocol::{
+    Agent, AgentState, AnswerPath, ClientInfo, ClientMessage, ErrorCode, PROTOCOL,
+    RequestStatus, ServerMessage, Source, SourceState, decode_server,
+};
 use anyhow::{Context, Result, bail};
 use futures_util::{SinkExt, StreamExt};
 use tokio_tungstenite::{client_async, tungstenite::Message};
@@ -11,11 +14,13 @@ use crate::{daemon::socket_path, secrets};
 
 /// Connects through `<config_dir>/acd.sock` only. The token never goes over
 /// TCP, where any local process holding the port could receive it.
-pub async fn status(dir: &Path) -> Result<()> {
+pub async fn status(dir: &Path, redacted: bool) -> Result<()> {
     crate::preflight(dir)?;
     let token = secrets::read_secret(&dir.join("client.token"))?;
-    for w in crate::hooks_install::legacy_warnings(dir) {
-        eprintln!("warning: {w}");
+    if !redacted {
+        for w in crate::hooks_install::legacy_warnings(dir) {
+            eprintln!("warning: {w}");
+        }
     }
     let sock = socket_path(dir);
     let connected = tokio::time::timeout(
@@ -23,7 +28,7 @@ pub async fn status(dir: &Path) -> Result<()> {
         tokio::net::UnixStream::connect(&sock),
     )
     .await;
-    if !matches!(connected, Ok(Ok(_)))
+    if !redacted && !matches!(connected, Ok(Ok(_)))
         && let Ok(cfg) = crate::config::Config::load(dir)
         && let Some(w) = hook_port_warning(dir, cfg.hook_port)
     {
@@ -57,11 +62,11 @@ pub async fn status(dir: &Path) -> Result<()> {
     ws.send(Message::text(serde_json::to_string(&hello)?))
         .await?;
     let mut out = Vec::new();
-    tokio::time::timeout(Duration::from_secs(5), read_status(&mut ws, &mut out))
+    tokio::time::timeout(Duration::from_secs(5), read_status(&mut ws, &mut out, redacted))
         .await
         .context("timed out waiting for the daemon's snapshot")??;
     // From the config and push.json, not from the daemon.
-    if let Ok(cfg) = crate::config::Config::load(dir) {
+    if !redacted && let Ok(cfg) = crate::config::Config::load(dir) {
         writeln!(out, "{}", crate::push::report(dir, &cfg))?;
     }
     finish(&mut std::io::stdout().lock(), &out)
@@ -102,13 +107,36 @@ pub fn hook_port_warning(dir: &Path, hook_port: u16) -> Option<String> {
     })
 }
 
-async fn read_status<S>(ws: &mut S, out: &mut impl std::io::Write) -> Result<()>
+#[derive(Debug)]
+struct Incompatible;
+
+impl std::fmt::Display for Incompatible {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("unsupported protocol")
+    }
+}
+
+pub fn safe_error(e: &anyhow::Error) -> &'static str {
+    if e.is::<Incompatible>() {
+        "incompatible protocol. Update the CLI and daemon together and restart the service."
+    } else {
+        "local status unavailable. Check that acd is running and inspect plain `acd status` privately."
+    }
+}
+
+async fn read_status<S>(ws: &mut S, out: &mut impl std::io::Write, redacted: bool) -> Result<()>
 where
     S: futures_util::Stream<Item = Result<Message, tokio_tungstenite::tungstenite::Error>> + Unpin,
 {
     let mut welcome = None;
     while let Some(frame) = ws.next().await {
-        let Message::Text(t) = frame? else { continue };
+        let t = match frame? {
+            Message::Text(t) => t,
+            Message::Close(Some(c)) if u16::from(c.code) == acd_core::server::CLOSE_BAD_PROTOCOL => {
+                bail!(Incompatible)
+            }
+            _ => continue,
+        };
         // A newer daemon may send message types this version does not know.
         let Some(msg) = decode_server(t.as_str())? else {
             continue;
@@ -119,11 +147,11 @@ where
                 let Some((machine, epoch)) = welcome else {
                     bail!("snapshot before welcome")
                 };
-                writeln!(
-                    out,
-                    "machine: {} ({})  epoch {}",
-                    machine.name, machine.id, epoch
-                )?;
+                if redacted {
+                    writeln!(out, "local daemon connected ({PROTOCOL}), redacted")?;
+                } else {
+                    writeln!(out, "machine: {} ({})  epoch {}", machine.name, machine.id, epoch)?;
+                }
                 writeln!(
                     out,
                     "sources: hooks={:?} herdr={:?} t3={:?} external={}",
@@ -137,21 +165,44 @@ where
                     ("herdr", &machine.sources.herdr),
                     ("t3", &machine.sources.t3),
                 ] {
-                    if let Some(message) = &source.message {
+                    if redacted && (source.state == SourceState::Degraded || source.message.is_some()) {
+                        writeln!(out, "  {name}: check source details privately with `acd status`")?;
+                    } else if !redacted && let Some(message) = &source.message {
                         writeln!(out, "  {name}: {message}")?;
                     }
                 }
                 writeln!(out, "agents: {}", agents.len())?;
+                if redacted {
+                    return summary(out, &agents);
+                }
                 for a in &agents {
                     writeln!(out, "  {}", line(a))?;
                 }
                 return Ok(());
             }
+            ServerMessage::Error { code: ErrorCode::UnsupportedProtocol, .. } if redacted => bail!(Incompatible),
             ServerMessage::Error { message, .. } => bail!("daemon refused: {message}"),
             _ => {}
         }
     }
     bail!("connection closed before snapshot")
+}
+
+fn summary(out: &mut impl std::io::Write, agents: &[Agent]) -> Result<()> {
+    let needs = agents.iter().filter(|a| a.state == AgentState::NeedsYou).count();
+    let waits = agents.iter().filter(|a| a.waiting_on.is_some() && a.pending.is_none()).count();
+    let open = agents.iter().filter_map(|a| a.pending.as_ref())
+        .filter(|r| r.status == RequestStatus::Open);
+    let readonly = open.clone().filter(|r| !r.is_answerable()).count();
+    writeln!(out, "needs you: {needs}, open requests: {}, read-only: {readonly}", open.count())?;
+    if waits > 0 {
+        writeln!(out, "waiting for input without a request: {waits}. Continue in the source app.")?;
+    }
+    if agents.iter().any(|a| a.source == Source::Hooks && a.pending.as_ref().is_some_and(|r|
+        r.status == RequestStatus::Open && r.answer_path == AnswerPath::None)) {
+        writeln!(out, "Read-only hook request. Answer in the terminal. For key replies, check that herdr can match the pane and dialog.")?;
+    }
+    Ok(())
 }
 
 fn line(a: &Agent) -> String {
@@ -175,12 +226,48 @@ mod tests {
     use super::*;
 
     #[tokio::test]
+    async fn redacted_status_only_prints_known_states_counts_and_hints() {
+        let welcome = include_str!("../../acd-protocol/examples/server/welcome.json")
+            .replace("t3 unreachable", "PRIVATE source error");
+        let mut snapshot: serde_json::Value = serde_json::from_str(
+            include_str!("../../acd-protocol/examples/server/snapshot.json")
+        ).unwrap();
+        let agents = &mut snapshot["agents"];
+        agents[0]["source"] = "hooks".into();
+        agents[0]["pending"]["status"] = "open".into();
+        agents[0]["pending"]["detail"] = "PRIVATE command".into();
+        agents[2]["state"] = "needs_you".into();
+        agents[2]["waiting_on"] = "PRIVATE prompt".into();
+        let raw = [welcome, snapshot.to_string()];
+        let mut ws = futures_util::stream::iter(raw.map(|t| Ok(Message::text(t))));
+        let mut out = Vec::new();
+        read_status(&mut ws, &mut out, true).await.unwrap();
+        let report = String::from_utf8(out).unwrap();
+        for secret in ["PRIVATE", "Mac", "1a2b3c4d", "epoch", "Blocked", "/src", "Allow command", "OAuth2"] {
+            assert!(!report.contains(secret), "{report}");
+        }
+        assert!(report.contains("t3=Degraded"));
+        assert!(report.contains("needs you: 2, open requests: 1, read-only: 1"));
+        assert!(report.contains("waiting for input without a request: 1"));
+        assert!(report.contains("match the pane"));
+    }
+
+    #[tokio::test]
+    async fn protocol_errors_use_a_static_upgrade_hint() {
+        let raw = r#"{"type":"error","code":"unsupported_protocol","message":"PRIVATE"}"#;
+        let mut ws = futures_util::stream::iter([Ok(Message::text(raw))]);
+        let error = read_status(&mut ws, &mut Vec::new(), true).await.unwrap_err();
+        assert!(safe_error(&error).contains("Update the CLI"));
+        assert!(!safe_error(&error).contains("PRIVATE"));
+    }
+
+    #[tokio::test]
     async fn unknown_message_types_are_skipped() {
         let welcome = include_str!("../../acd-protocol/examples/server/welcome.json");
         let snapshot = r#"{"type":"snapshot","epoch":"e1","seq":42,"agents":[]}"#;
         let raw = [welcome, r#"{"type":"agent.launched","x":1}"#, snapshot];
         let mut ws = futures_util::stream::iter(raw.map(|t| Ok(Message::text(t))));
-        read_status(&mut ws, &mut Vec::new()).await.unwrap();
+        read_status(&mut ws, &mut Vec::new(), false).await.unwrap();
     }
 
     struct ClosedPipe;
