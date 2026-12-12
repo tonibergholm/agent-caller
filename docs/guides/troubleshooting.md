@@ -98,7 +98,7 @@ the origin is in `allowed_origins` (empty by default).
 | The terminal shows a different dialog. Nothing was sent. | The screen check failed (`screen_mismatch`). Answer in the terminal. |
 | Another answer is in progress | Another claim is in flight. |
 | Answer in terminal / Answer in T3 / Answer in <producer> | The card is read-only (no-answer state). See [herdr-and-t3.md](herdr-and-t3.md). |
-| The agent is gone | Check whether the agent exited or another agent took its place. If a herdr follow-up fails with the agent still present, [check the versions](../research/2026-12-12-paired-versions.md). Upgrade the inbox and daemon together, then reopen the card and verify the target before replying. |
+| The agent is gone | Check whether the agent exited or another agent took its place. If a herdr follow-up fails with the agent still present, [check the running versions](#check-the-running-versions-on-linux). |
 | The agent is busy. Try again when it is idle. | A reply to an agent that is working. |
 | The source is unavailable. Nothing was sent. | The adapter (hooks, herdr, T3) is disconnected. Check `acd status`. |
 | Not supported for this agent | The action is not offered for this source. |
@@ -106,6 +106,30 @@ the origin is in `allowed_origins` (empty by default).
 | Could not send: <reason>. | Any other daemon error (`bad_request`, `duplicate_mismatch`, `unauthorized`). |
 
 Daemon text does not appear in these notices; only the code does. One exception: an external producer's own message (at most 500 bytes) replaces the generic notice on a resolved card.
+
+### Check the running versions on Linux
+
+On the Omarchy machine, run `acd-inbox --version` for the installed binary
+and `acd-inbox status` for the running service. Read the service version on
+the `socket:` line. If the socket does not answer, the running version is
+unknown.
+
+On the agent host, run `acd --version` for the installed binary. For the
+systemd user service, check the executable of its running process too.
+
+```sh
+pid=$(systemctl --user show acd.service --property=MainPID --value)
+if [ "$pid" -gt 0 ]; then
+    "/proc/$pid/exe" --version
+else
+    systemctl --user status acd.service
+fi
+```
+
+Compare the running versions with the [tested pairs](../research/2026-12-12-paired-versions.md).
+The 0.9.0 inbox can answer a question yet fail to send a follow-up to a
+herdr agent on 0.10.0. Upgrade both ends together and restart the services.
+Reopen the card and verify the target before replying.
 
 ## Source states (`acd status`)
 
