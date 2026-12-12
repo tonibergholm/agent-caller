@@ -334,7 +334,8 @@ TestCase {
         compare(p.message, Model.HIDDEN_NOTICE);
         compare(t.svc.sentOf("answer_text").length, 0);
         const flick = flickOf(p);
-        verify(flick.contentHeight > flick.height);
+        // The column publishes its implicit height after the card is laid out.
+        tryVerify(() => flick.contentHeight > flick.height);
         flick.contentY = flick.contentHeight - flick.height;
         verify(flick.contentY > 0);
     }
