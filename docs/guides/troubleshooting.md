@@ -82,9 +82,13 @@ the origin is in `allowed_origins` (empty by default).
 
 | Notice | Meaning |
 |---|---|
+| Sent. Waiting for the agent to confirm. | The answer is on its way. The card waits for the source to say it landed. |
+| Answer confirmed | The source confirmed the answer this inbox sent. |
+| Answered from another inbox | The source confirmed an answer from another client. |
 | Answered elsewhere | Someone answered first (terminal, another client). Nothing to do. |
 | Answered in the terminal | You answered in the terminal. |
-| Check the terminal | acd cannot tell the outcome (uncertain, lost). Look at the agent. |
+| Not confirmed. Check the terminal. | The answer may or may not have reached the agent. Look at the agent. |
+| Check the terminal | The request ended and acd cannot tell how (lost, unknown). Look at the agent. |
 | A stray keystroke may be in the input box | A key was sent and may have landed in the agent's input. Check and clear it. |
 | The source rejected the answer | The producer refused it. |
 | Offline. Nothing was sent. | The machine is not `online`. |
@@ -121,6 +125,8 @@ addresses unavailable` and listens on loopback only.
 | `<path> is tracked by Git, and the hook token would be committed. Untrack it, or pass --allow-tracked` | Untrack the file. |
 | `cannot tell whether <path> is tracked by Git (...). Fix Git, or pass --allow-unknown-git` | Fix Git, or pass the flag. |
 | `hook token rotation incomplete: fix the file(s) and run \`acd hooks install claude\`` | Fix the file named, then reinstall. |
+| `<path> still has the Claude http hook, which holds the hook token; run \`acd hooks install claude\` to replace it with the socket hook, which stores no token` (`acd status`, `acd hooks status`) | Run `acd hooks install claude`. If the file was readable by others, also run `acd token rotate hook --revoke`. See [hooks-claude-code-and-codex.md](hooks-claude-code-and-codex.md). |
+| A client cannot answer after you updated `acd` to 0.10.0 | 0.10.0 requires the request revision on answers. Update the Mac app, `acd-inbox` and the Omarchy plugin together with `acd`. |
 | An agent shows its own dialog and nothing in the inbox | By design when acd is down, slow or undecided. Check `acd status`. |
 
 ## Omarchy

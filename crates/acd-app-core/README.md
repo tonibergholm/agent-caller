@@ -10,12 +10,14 @@ The part of the agent-caller apps that does not depend on a platform:
 - `credman` (Windows only): the Credential Manager secret store and `cached_secrets()`.
 - `nostore`: `platform_secrets()` picks the store for the target: Keychain on
   Apple, Credential Manager on Windows, `UnsupportedSecrets` (refuses every
-  call) elsewhere, Android included. An Android Keystore store is PR #104, not
-  merged.
+  call) elsewhere. On Android it is `wrapped`: files wrapped by an Android
+  Keystore AES-GCM key, which refuses every call until the shell installs the
+  key wrap.
 - `commands`: the command functions and `AppState`. The shells wrap them in
   `#[tauri::command]` functions with the same IPC names.
 
-Used by `app/src-tauri` (the Mac app) and `apps/ios/src-tauri` (the iOS shell).
+Used by `app/src-tauri` (the Mac app), `apps/ios/src-tauri` (the iOS shell) and
+`apps/android` (the Android shell).
 
 ## Placement
 

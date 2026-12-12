@@ -1,6 +1,7 @@
 # Known gaps and deferred work
 
-Reviewed against `main` on 2026-11-04 (head `c44d3a3`, the merge of #100). Items are
+Reviewed as a whole against `main` on 2026-11-04 (head `c44d3a3`, the merge of
+#100); entries are updated as items close, last for 0.10.0 (2026-12-11). Items are
 grouped by area. Completed task history is in
 [the archived review ledger](../../archive/p1-followups-2026-10.md); phase
 plans and live-run records keep the original evidence.

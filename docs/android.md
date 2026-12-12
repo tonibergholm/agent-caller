@@ -4,8 +4,9 @@ A foreground inbox for the agent-caller daemon (`acd`) on Android, reached over
 Tailscale. Roadmap cut-line item, first milestone of
 [the feasibility study](research/2026-11-03-windows-android-feasibility.md)
 (section E, step 3). **Status: CI builds the debug APK with a real NDK and
-starts it on an API 36 x86_64 emulator, up to its first screen; an earlier
-build also reached that screen once on an arm64 tablet. It has not been
+starts it on an API 36 x86_64 emulator, up to its first screen; a build with
+`minSdk` 34 and `targetSdk` 36 reached that screen on an arm64 Android 14
+tablet. It has not been
 paired or used against a daemon.** Android 14 (API 34) or later. Read
 [What was not verified](#what-was-not-verified) before relying on any of it.
 

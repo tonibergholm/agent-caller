@@ -59,13 +59,15 @@ the free-team limit errors: [apps/ios/README.md](../../apps/ios/README.md).
 
 Pair: run `acd pair` on the daemon's machine, copy the line (Universal
 Clipboard works from a Mac), open Settings (the gear), tap **Add from
-clipboard**, allow the clipboard prompt.
+clipboard**, allow the clipboard prompt, check the address and pin, and tap
+**Add machine**.
 
 ## Android: build and sideload
 
-Status: **a debug APK that has never run on a device or emulator.** Treat it
-as untested. See [docs/android.md](../android.md) for what was and was not
-checked.
+Status: **a debug APK that CI builds and starts on an emulator, and that
+started on an Android 14 tablet. It has not been paired with a machine or
+answered a request on a device.** See [docs/android.md](../android.md) for
+what was and was not checked.
 
 Build (needs a real NDK r26 or newer, `aapt`, `zipalign`, `apksigner`, and
 `dx` or `d8`):
@@ -76,18 +78,17 @@ ANDROID_NDK_HOME=/path/to/ndk just android-apk
 # output: apps/android/build/agent-caller-debug.apk
 ```
 
-The real-NDK path of `build-apk.sh` is itself untested. Without an NDK, the
-sandbox stand-in in `docs/android.md` builds the APK.
+CI builds it this way with the runner's NDK. Without an NDK, the sandbox
+stand-in in `docs/android.md` builds the APK.
 
-Sideload with the standard Android tool (this step is not described in the
-repository docs and was not run):
+Sideload it:
 
 ```sh
 adb install apps/android/build/agent-caller-debug.apk
 ```
 
 The APK is signed with a throwaway debug key created in
-`apps/android/build/`. `minSdk` is 34 (Android 14). Install Tailscale on the phone and
+`apps/android/build/`. It needs Android 14 or later (`minSdk` 34) and targets Android 16 (`targetSdk` 36). Install Tailscale on the phone and
 pair by pasting the line.
 
 Limits: the iOS README records a debug build checked on one iPhone; no

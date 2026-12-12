@@ -71,10 +71,15 @@ Notes on the choices:
    `SHA256SUMS`. Then test the installer against it:
 
    ```sh
-   sh scripts/install.sh --version X.Y.Z --from-dir /path/to/dist-all
+   HOME=$(mktemp -d) ACD_INSTALL_SKIP_PROVENANCE=1 \
+     sh scripts/install.sh --version X.Y.Z --from-dir /path/to/dist-all
    ```
 
-   See [Installing a release](#installing-a-release) for what the script checks.
+   A dry run's attestations name the branch, not the tag, so the provenance
+   check would refuse them: skip it here, and check provenance on the draft in
+   step 8. The throwaway `HOME` keeps the test from replacing your installed
+   `acd`. See [Installing a release](#installing-a-release) for what the
+   script checks.
 6. Tag the tested commit and push the tag:
 
    ```sh
@@ -90,8 +95,11 @@ Notes on the choices:
    published release. Re-running therefore discards any edits made to the
    draft in the GitHub UI. Put release-note changes in `CHANGELOG.md` and
    re-run instead of editing the draft.
-8. Review the draft: the asset list, the checksums and the notes. Then
-   publish it from the GitHub release page. Keep the pre-release flag.
+8. Review the draft: the asset list, the checksums and the notes. Download
+   its assets into an empty folder and run the installer against them with
+   `gh` signed in (2.102.0 or later), without the skip: it must print
+   `Provenance OK`. Then publish it from the GitHub release page, or with
+   `gh release edit vX.Y.Z --draft=false`. Keep the pre-release flag.
 9. Install from the published release on a Mac and on a Linux machine.
 
 The tag and the manifests must agree. The `prepare` job checks them. It runs
