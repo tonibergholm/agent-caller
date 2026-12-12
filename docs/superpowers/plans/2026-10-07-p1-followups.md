@@ -299,9 +299,12 @@ right after a relaunch.
 
 ## Omarchy inbox
 
-- **Manual check of the whole-card guard (#80), not done.** The QML checks
-  match text and cannot prove wiring. Real proof is the manual Omarchy check
-  in the PR body.
+- **Manual check of the whole-card guard remains open.** The
+  [offscreen Qt tests](../../../clients/omarchy/tests/qml/tst_panel.qml)
+  render the panel with a stub service and shell controls. They exercise
+  partially hidden and oversized cards, clicks, keys and selection scrolling.
+  Run the [nine desktop cases](https://github.com/tonibergholm/agent-caller/pull/80)
+  in an Omarchy session to verify real focus, notifications and layout.
 - **Pairing outside Tailscale (fixed).** The Omarchy service now returns
   `not_tailscale` for a refused literal address and `bad_pairing` for
   malformed input. Older plugins show their generic error for the new

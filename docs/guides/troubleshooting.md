@@ -148,7 +148,8 @@ addresses unavailable` and listens on loopback only.
 | Answer this one in the terminal. / Too long to show here. Answer it in the terminal. / Scroll the whole card into view to answer it, or answer in the terminal. | Read-only or partly hidden card. |
 | That agent is gone. / The agent is hidden now. Nothing was sent. / The request changed. Your answer was not sent. / The request changed. Review it again. / That was already sent. | Re-read the card; nothing was delivered. |
 | Type something first. / That is too long to send. / The text has characters that cannot be sent. | Fix the text (answers: 16 KiB; replies: 64 KiB). |
-| Names are 1 to 64 characters. / Could not save the settings. | Fix the name; retry. |
+| Names are 1 to 64 characters. | Enter a nonblank name of at most 64 characters. |
+| Could not save the settings. | A failed visibility change leaves the previous setting in effect. Press Esc immediately to undo the newest pending action if needed. Finish any machine edit and retry the setting. If it still fails, check that the inbox can write its settings file. |
 | `another acd-inbox is running (<path> is locked)` | One service per user. |
 | `<path>: the runtime directory must be a directory you own, mode 0700, and not a symlink` | Fix `XDG_RUNTIME_DIR`. |
 | `XDG_RUNTIME_DIR is not set; acd-inbox runs inside a user session` | Run it from a user session. |
