@@ -347,6 +347,18 @@ pub struct Agent {
     pub open: Option<OpenTarget>,
 }
 
+impl Agent {
+    /// A pane-backed question belongs to the herdr agent after migration.
+    /// Read-only alone says nothing about binding (e.g. clipped permissions).
+    pub fn has_hooks_only_question(&self) -> bool {
+        self.source == Source::Hooks && self.kind == AgentKind::Claude
+            && self.pending.as_ref().is_some_and(|r| {
+                r.kind == RequestKind::Question && r.status == RequestStatus::Open
+                    && r.answer_path == AnswerPath::None
+            })
+    }
+}
+
 /// A place in a source app that a client may open for the user. The client
 /// builds the link itself from these parts; a daemon never sends a URL.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
