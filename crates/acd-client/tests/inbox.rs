@@ -1825,6 +1825,29 @@ async fn hook_only_agents_show_with_a_request_and_notify_as_before() {
 }
 
 #[tokio::test]
+async fn hook_only_receipt_stays_visible_until_it_expires() {
+    for (state, group) in [("done", CardGroup::Done), ("working", CardGroup::Working), ("idle", CardGroup::Idle)] {
+        let (f, c, ib) = setup().await;
+        c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":2,"agent":hook_only_agent()})).await;
+        view_until(&ib, "hook permission", |v| v.cards.iter().any(|c| c.key == "m1/a3" && c.answerable)).await;
+        ib.pick("m1/a3", "r3", "allow", 1).unwrap();
+        ib.expire_countdowns_for_test();
+        let frame = answer_frame(&f).await;
+        c.send(serde_json::json!({"type":"request.resolved","epoch":"e1","seq":3,"request_id":"r3",
+            "agent_id":"a3","by":"inbox","option_id":"allow","answer_id":frame["id"]})).await;
+        let mut quiet = quiet_hook_only_agent();
+        quiet["state"] = state.into();
+        c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":4,"agent":quiet})).await;
+        view_until(&ib, "hook receipt", |v| v.cards.iter().any(|c| {
+            c.key == "m1/a3" && c.group == group && !c.answerable && !c.can_reply
+                && c.notice.as_ref().is_some_and(|n| n.text == NOTICE_CONFIRMED)
+        })).await;
+        ib.expire_notices_for_test();
+        view_until(&ib, "receipt expired", |v| !v.cards.iter().any(|c| c.key == "m1/a3")).await;
+    }
+}
+
+#[tokio::test]
 async fn show_hook_only_is_remembered() {
     let d = tempfile::tempdir().unwrap();
     let path = d.path().join("settings.json");

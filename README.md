@@ -304,7 +304,8 @@ the app remembers its position and size.
 
 Settings lets you change the hotkey and show idle agents, subagent threads
 and hook-only agents (all off by default). Hook-only agents still appear
-when they have a pending request or are waiting on you. Hidden subagent
+when they have a pending request, are waiting on you or have a temporary
+delivery notice. Hidden subagent
 threads are excluded from counts, the tray badge and notifications.
 
 Notifications appear for new requests while the panel is closed. The app

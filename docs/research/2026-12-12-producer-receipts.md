@@ -45,3 +45,33 @@ This run observed service views. Separate Svelte and headless Qt tests
 checked that a temporary notice remains visible in collapsed Done.
 Physical hosts, sleep, terminal races, native shells and release builds
 remain unverified by this run.
+
+## Paired Claude hook check
+
+The default hook-only filter also hid a receipt. After a denial and a
+matching Stop event, the inbox showed no card. Enabling Show hook-only
+agents revealed “Answer confirmed”. The client now keeps that card
+visible while the notice lasts.
+
+On the same Linux runner, an isolated inbox paired with a second daemon
+over loopback TLS. The installed Claude shim received synthetic
+`PermissionRequest` and `Stop` events from the
+[hook fixtures](../../tests/fixtures/hooks/claude). The view included the
+exact test command `printf sample` and directory `/private/tmp/acp0/claude1`.
+The driver used the displayed key, request ID and revision. No command ran.
+
+| Inbox choice | Shim decision | Done notice after Stop without a tool result |
+|---|---|---|
+| Deny | deny | Answer confirmed |
+| Allow once | allow with no saved rule | Answered in the terminal |
+
+Both runs showed Answering before Stop. Neither Done card offered an
+answer or reply. Both disappeared after the ten-second notice expired
+with the default filters. These were synthetic events, with no live
+Claude session or desktop notification service.
+
+The build used base `2b2e17b3` and client view blob
+`50342b39a44f976fe37236c5e93905ac19aa1a27`. The SHA-256 digests were
+`c274f5010983588674c3541f5ad548bed55f4de16f306d7af42c4033909a032f` for
+`acd` and `3fdfd74eb53c0e87fb14c274763604d965af51d1325261855d88b5b8b9dcd179`
+for `acd-inbox`.

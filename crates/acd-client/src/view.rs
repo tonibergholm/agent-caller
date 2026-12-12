@@ -162,8 +162,8 @@ pub struct MachineInput<'a> {
 }
 
 /// A hook-only agent (known through acd's hooks alone: no herdr pane, not
-/// T3) cannot be messaged and has no pane to open, so it earns a card only
-/// while it has a request. An agent waiting on the user without a held
+/// T3) normally disappears after resolution. The view keeps countdowns
+/// and notices visible until they expire. An agent waiting without a held
 /// request (a prompt passed through to the terminal) stays visible. Used by
 /// the view and by `drop_hidden_actions`.
 pub(crate) fn hook_only_hidden(agent: &Agent, show_hook_only: bool) -> bool {
@@ -466,9 +466,8 @@ pub fn build_view(input: &ViewInput<'_>) -> InboxView {
             }
             let key = card_key(&entry.key, &agent.id, agent.incarnation.as_deref());
             let action = input.actions.iter().find(|a| a.card_key == key).cloned();
-            // A hook-only agent without a request is noise, unless a
-            // countdown runs on it (same rule as an idle card).
-            if hook_only_hidden(agent, input.show_hook_only) && action.is_none() {
+            let notice = input.notices.get(&key);
+            if hook_only_hidden(agent, input.show_hook_only) && action.is_none() && notice.is_none() {
                 continue;
             }
             let card_group = group(agent);
@@ -518,7 +517,7 @@ pub fn build_view(input: &ViewInput<'_>) -> InboxView {
                     .as_ref()
                     .is_some_and(|p| p.status == RequestStatus::Answering)
                     || input.busy.contains(&key),
-                notice: input.notices.get(&key).cloned(),
+                notice: notice.cloned(),
                 action,
             });
         }
@@ -557,7 +556,10 @@ pub fn build_view(input: &ViewInput<'_>) -> InboxView {
     });
     // An idle card with a countdown stays on screen, so the countdown and
     // the Esc that cancels it are never invisible.
-    let hide = |c: &CardView| c.group == CardGroup::Idle && c.action.is_none();
+    let hide = |c: &CardView| {
+        c.group == CardGroup::Idle && c.action.is_none()
+            && !(c.agent.source == acd_protocol::Source::Hooks && c.notice.is_some())
+    };
     let hidden_idle = if input.show_idle {
         0
     } else {
