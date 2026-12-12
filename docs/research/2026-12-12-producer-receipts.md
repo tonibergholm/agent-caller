@@ -46,6 +46,36 @@ checked that a temporary notice remains visible in collapsed Done.
 Physical hosts, sleep, terminal races, native shells and release builds
 remain unverified by this run.
 
+## Replaying both inboxes through the desktop panels
+
+On 12 December 2026 we repeated the race and restart above in an offline
+Debian 12 x86-64 container using combined development tree
+`a340ff5ee01a9aa81c1398dcd5cc457e805f00a5`. The release-profile 0.10.0
+executables had these SHA-256 digests.
+
+- `acd` — `fec68e1c9db2f4a14e89a43fa8542dbb283bf546a88bce456d85c9841aa2ef3c`
+- `acd-inbox` — `51a56b8363116b336c492b965dc94c2927b241bfb1fe5382df310a89a8993baf`
+
+We recorded eight service views per inbox and replayed each sequence in
+order through the Svelte panel in Vitest and the Omarchy panel in
+offscreen Qt 6.4.2. Done started collapsed. Both panels showed the
+following receipts and offered options only on the open requests.
+
+| View | Blue inbox | Green inbox |
+|---|---|---|
+| Open, then answering | No receipt | No receipt |
+| Producer acknowledged Blue | Answer confirmed | Answered from another inbox |
+| Replacement request, then answering | No receipt | No receipt |
+| Offline before acknowledgement | No receipt | No receipt |
+| Reconnected with a fresh request | No receipt | No receipt |
+| Producer acknowledged Green | Answered. Inbox unknown. | Answer confirmed |
+
+Neither panel issued a pick during replay. The producer received no
+automatic answer in the three-second poll after restart. The capture
+used two running inbox services. Replay used test doubles for the shell
+and service connections. It did not exercise a live Mac or Omarchy
+desktop, physical sleep or a competing terminal.
+
 ## Paired Claude hook check
 
 The default hook-only filter also hid a receipt. After a denial and a
