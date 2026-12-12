@@ -13,8 +13,18 @@ pub struct VoiceOption {
     pub language: String,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AssetInstall {
+    Idle,
+    Downloading,
+    Failed,
+    Unknown,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct VoiceStatus {
+    pub asset_install: AssetInstall,
     pub unavailable: Option<Unavailable>,
     pub streams_partials: bool,
     pub locale: Option<String>,
@@ -49,6 +59,7 @@ pub fn build(
 ) -> VoiceStatus {
     let input_monitoring = perm(Permission::InputMonitoring);
     VoiceStatus {
+        asset_install: AssetInstall::Idle,
         unavailable: caps.unavailable,
         streams_partials: caps.streams_partials,
         locale,
@@ -75,7 +86,7 @@ pub fn current(app: &tauri::AppHandle) -> VoiceStatus {
 
     let voice = app.state::<super::VoiceState>();
     let settings = voice.settings.lock().unwrap().clone();
-    build(
+    let mut status = build(
         voice.speech.capabilities(),
         voice.speech.locale(),
         super::permissions::status,
@@ -84,7 +95,9 @@ pub fn current(app: &tauri::AppHandle) -> VoiceStatus {
         voice.trigger_error.lock().unwrap().clone(),
         voice.model.state(),
         voice.voices.lock().unwrap().clone(),
-    )
+    );
+    status.asset_install = *voice.speech.asset_install.lock().unwrap();
+    status
 }
 
 /// Voice needs macOS.

@@ -90,12 +90,19 @@ pub fn dispatch(app: &AppHandle, ev: bridge::BridgeEvent) {
                 crate::settings_window::raise(app);
             }
         }
-        E::Assets { .. } => emit_status(app),
+        E::Assets { ok } => {
+            voice.speech.finish_install(ok);
+            emit_status(app);
+        }
         E::System => voice.controller.system_stop(),
         E::SystemResumed => voice.controller.system_resume(),
         E::Capture { generation, on } => voice.controller.capture(generation, on),
         E::Overflow => {
             voice.controller.overflow();
+            // Either the installation result or the following capability report may be lost.
+            voice.speech.recover_install();
+            voice.speech.refresh();
+            emit_status(app);
             // The lost events may include the last availability report, and
             // the last voices list.
             voice.model.overflowed();

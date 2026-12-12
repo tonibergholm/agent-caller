@@ -159,6 +159,12 @@ addresses unavailable` and listens on loopback only.
 
 ## Mac voice
 
+If Settings says **Could not refresh voice status**, click **Retry voice
+status**. When the English model is missing, click **Download speech
+model**. Settings shows the download in progress until macOS reports a
+result. If installation fails or its result is unknown, check the current
+status by reopening Settings and retry if the model is still missing.
+
 Shown on the HUD or in settings: "Microphone access is off for Agent Caller."
 and "Speech Recognition is off for Agent Caller." (System Settings → Privacy &
 Security); "The hold key needs Input Monitoring." (grant it, or use the toggle

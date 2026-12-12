@@ -14,6 +14,7 @@ use acd_voice::text::VoiceText;
 use tokio::sync::mpsc;
 
 use super::permissions::{Permission, PermissionState, SPEECH_PERMISSION_REQUIRED};
+use super::status::AssetInstall;
 
 pub const VB_OK: i32 = 0;
 pub const VB_ERR_MIC_DENIED: i32 = 1;
@@ -410,6 +411,7 @@ pub fn probe(step: u32) {
 /// the controller's lock); events come back through `start`'s receiver.
 pub struct MacSpeech {
     caps: Mutex<(Capabilities, Option<String>)>,
+    pub(super) asset_install: Mutex<AssetInstall>,
 }
 
 impl Default for MacSpeech {
@@ -420,7 +422,10 @@ impl Default for MacSpeech {
 
 impl MacSpeech {
     pub fn new() -> Self {
-        Self { caps: Mutex::new((Capabilities::CHECKING, None)) }
+        Self {
+            caps: Mutex::new((Capabilities::CHECKING, None)),
+            asset_install: Mutex::new(AssetInstall::Idle),
+        }
     }
 
     pub fn set_capabilities(&self, caps: Capabilities, locale: Option<String>) {
@@ -432,17 +437,30 @@ impl MacSpeech {
         self.caps.lock().unwrap().1.clone()
     }
 
-    // Unused on purpose: its answer re-emits the status, which the Settings
-    // fetch would trigger again.
-    #[allow(dead_code)]
     pub fn refresh(&self) {
         // SAFETY: no arguments; returns at once.
         unsafe { ffi::vb_query_capabilities() }
     }
 
     pub fn install_assets(&self) {
+        let mut state = self.asset_install.lock().unwrap();
+        if *state == AssetInstall::Downloading {
+            return;
+        }
+        *state = AssetInstall::Downloading;
         // SAFETY: no arguments; returns at once.
         unsafe { ffi::vb_install_assets() }
+    }
+
+    pub fn finish_install(&self, ok: bool) {
+        *self.asset_install.lock().unwrap() = if ok { AssetInstall::Idle } else { AssetInstall::Failed };
+    }
+
+    pub fn recover_install(&self) {
+        let mut state = self.asset_install.lock().unwrap();
+        if *state == AssetInstall::Downloading {
+            *state = AssetInstall::Unknown;
+        }
     }
 }
 
@@ -475,6 +493,19 @@ pub type Speech = Arc<MacSpeech>;
 mod tests {
     use super::*;
     use std::mem::{offset_of, size_of};
+
+    #[test]
+    fn a_lost_download_result_is_unknown_until_the_bridge_reports_an_outcome() {
+        let speech = MacSpeech::new();
+        *speech.asset_install.lock().unwrap() = AssetInstall::Downloading;
+        speech.recover_install();
+        assert_eq!(*speech.asset_install.lock().unwrap(), AssetInstall::Unknown);
+        speech.finish_install(false);
+        speech.recover_install();
+        assert_eq!(*speech.asset_install.lock().unwrap(), AssetInstall::Failed);
+        speech.finish_install(true);
+        assert_eq!(*speech.asset_install.lock().unwrap(), AssetInstall::Idle);
+    }
 
     #[test]
     fn the_event_layout_matches_the_header() {
