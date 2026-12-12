@@ -146,7 +146,10 @@ fn machine_row(machine: &acd_client::view::MachineView, secret: Option<SecretSta
     let (status, problem) = match &machine.status {
         MachineStatus::Connecting | MachineStatus::Syncing => ("connecting", None),
         MachineStatus::Online => ("online", None),
-        MachineStatus::Offline { error, .. } => ("offline", Some(error.clone())),
+        MachineStatus::Offline { error, .. } => (
+            "offline",
+            Some(format!("Check the connection and that acd is running on the host.\n{error}")),
+        ),
         MachineStatus::Incompatible { .. } => (
             "attention",
             Some("Update the inbox and daemon together. Restart the daemon, then restart the app.".into()),
@@ -436,7 +439,7 @@ mod tests {
         assert_eq!(card.offline_note.as_deref(), Some("offline"));
         assert_eq!(card.read_only, None);
         assert_eq!(s.machines[0].status, "offline");
-        assert_eq!(s.machines[0].problem.as_deref(), Some("gone"));
+        assert_eq!(s.machines[0].problem.as_deref(), Some("Check the connection and that acd is running on the host.\ngone"));
     }
 
     #[test]
@@ -575,7 +578,8 @@ mod tests {
         };
         let s = screen(&view, &HashMap::new());
         assert_eq!(s.machines[0].notes, vec![note.clone()]);
-        assert_eq!((s.machines[1].problem.as_deref(), s.machines[1].notes.len()), (Some("refused"), 0));
+        assert!(s.machines[1].problem.as_deref().unwrap().ends_with("refused"));
+        assert!(s.machines[1].notes.is_empty());
     }
 
     /// A secret that exists but cannot be opened is not "not paired", and the
