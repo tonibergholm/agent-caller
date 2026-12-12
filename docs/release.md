@@ -85,9 +85,9 @@ Follow the [iOS build guide](../apps/ios/README.md) separately.
 3. In `CHANGELOG.md`, add a `## [X.Y.Z] - YYYY-MM-DD` section above the
    entries in `[Unreleased]`, and move those entries into it.
 4. Run `scripts/check-version.sh vX.Y.Z`. It prints the version when every
-   file agrees, the tag matches and the CHANGELOG has the section. Run
-   `scripts/tests/run.sh` for the installer, version and notes tests. CI runs
-   them too.
+   file agrees, the tag matches and the CHANGELOG has the section. With
+   Python 3.11+ and `jq` on your PATH, run `scripts/tests/run.sh` for the
+   installer, version, release notes and Tauri checks. CI runs them too.
 5. Dry run: in the Actions tab, run the Release workflow from `main` with
    **Run workflow**. Download the `dist-all` artifact from the run and unzip
    it into an empty folder. That folder holds every archive, the dmg and
