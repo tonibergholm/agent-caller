@@ -106,7 +106,19 @@ Notes on the choices:
    ```
 
    The throwaway `--bin-dir` keeps your installed `acd`; a throwaway `HOME`
-   would sign `gh` out and skip the check. Then publish it from the GitHub release page, or with
+   would sign `gh` out and skip the check. The installer checks only this
+   machine's archive, so check every asset too; each must pass:
+
+   ```sh
+   cd /path/to/draft && shasum -a 256 -c SHA256SUMS
+   for f in acd-*.tar.gz *.dmg SHA256SUMS; do
+     gh attestation verify "$f" --repo tonibergholm/agent-caller \
+       --signer-workflow tonibergholm/agent-caller/.github/workflows/release.yml \
+       --source-ref refs/tags/vX.Y.Z >/dev/null || echo "FAILED: $f"
+   done
+   ```
+
+   Then publish it from the GitHub release page, or with
    `gh release edit vX.Y.Z --draft=false`. Keep the pre-release flag.
 9. Install from the published release on a Mac and on a Linux machine.
 
