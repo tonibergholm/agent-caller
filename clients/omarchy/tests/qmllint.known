@@ -1,7 +1,7 @@
 Panel.qml | Property "Drafts" not found on type "model" | property var drafts: new Model.Drafts()
 Panel.qml | Property "callLater" is a QJSValue property. It may or may not be a method. Use a regular Q_INVOKABLE instead. | Qt.callLater(() => { if (focusId === "" && focusedField === null) keyCatcher.forceActiveFocus(); });
 Panel.qml | Property "callLater" is a QJSValue property. It may or may not be a method. Use a regular Q_INVOKABLE instead. | Qt.callLater(() => { if (focusId === id && focusedField === null) releaseFocus(); });
-Panel.qml | Unqualified access | Repeater { model: panel.doneOpen ? panel.groups.done : []; delegate: CardItem { required property var modelData; inbox: panel; card: modelData } }
+Panel.qml | Unqualified access | Repeater { model: panel.doneShown; delegate: CardItem { required property var modelData; inbox: panel; card: modelData } }
 Panel.qml | Unqualified access | Repeater { model: panel.groups.needs; delegate: CardItem { required property var modelData; inbox: panel; card: modelData } }
 Panel.qml | Unqualified access | Repeater { model: panel.groups.working; delegate: CardItem { required property var modelData; inbox: panel; card: modelData } }
 Panel.qml | Unqualified access | color: panel.muted

@@ -362,6 +362,32 @@ test("Done is collapsed until opened, and its rows then take J/K and E", async (
   expect(api.calls).toEqual([["markSeen", "local/d"]]);
 });
 
+test("a receipt stays visible and reachable by keyboard until it expires in collapsed Done", async () => {
+  const api = fakeApi();
+  const receipt = done("local/d");
+  receipt.notice = { tone: "info", text: "Answer confirmed" };
+  const { rerender } = render(Panel, { view: view({ cards: [waiting("local/a"), receipt] }), api });
+  expect(screen.getByText("Answer confirmed")).toBeTruthy();
+  await userEvent.keyboard("je");
+  expect(api.calls).toEqual([["markSeen", "local/d"]]);
+  await rerender({ view: view({ cards: [waiting("local/a"), done("local/d")] }), api });
+  expect(screen.queryByText("Done local/d")).toBeNull();
+});
+
+test("a reply draft survives notice expiry in collapsed Done until cancelled", async () => {
+  const api = fakeApi({ escapeReturns: false });
+  const c = { ...done("local/d"), can_reply: true };
+  const warned = { ...c, notice: { tone: "warning" as const, text: "Not sent" } };
+  const { rerender } = render(Panel, { view: view({ cards: [warned] }), api });
+  await userEvent.keyboard("r");
+  await userEvent.type(screen.getByRole("textbox"), "keep this");
+  await rerender({ view: view({ cards: [c] }), api });
+  expect(screen.getByDisplayValue("keep this")).toBe(document.activeElement);
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByText("Done local/d")).toBeNull();
+});
+
 test("a working row is one line with a working dot and no option buttons", () => {
   const { container } = render(Panel, { view: view({ cards: [working("local/c")] }), api: fakeApi() });
   const row = container.querySelector(".row")!;
