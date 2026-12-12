@@ -133,6 +133,23 @@ TestCase {
         compare(t.panel.cardItemFor(c.key), null);
     }
 
+    function test_reply_survives_notice_expiry_in_collapsed_done() {
+        const c = card("m1/d", "");
+        c.group = c.agent.state = "done";
+        c.agent.pending = null;
+        c.answerable = false;
+        c.notice = { tone: "warning", text: "Not sent" };
+        const t = make([c], 400);
+        t.panel.catcher.textKey("j", 0);
+        t.panel.catcher.textKey("r", 0);
+        compare(t.panel.keyState.replyFor, c.key);
+        t.svc.view = view([Object.assign({}, c, { notice: null })]);
+        compare(t.panel.visibleCards.length, 1);
+        verify(t.panel.cardItemFor(c.key) !== null);
+        t.panel.keyState = Model.selectCard(c.key);
+        compare(t.panel.visibleCards.length, 0);
+    }
+
     function test_enter_confirms_only_the_armed_card_after_reorder() {
         const a = card("m1/a", "npm test");
         const b = card("m2/a", "npm test");

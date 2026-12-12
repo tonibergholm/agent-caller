@@ -64,8 +64,8 @@
   const filter = $derived(machines.some((m) => m.key === machineFilter) ? machineFilter : null);
   const secs = $derived(sections(view.cards, filter));
   // What J/K, the digits and the other shortcuts see: only the cards on screen.
-  // Keep countdowns and temporary receipts visible even when Done is collapsed.
-  const doneShown = $derived(doneOpen ? secs.done : secs.done.filter((c) => c.action || c.notice));
+  // Expiring a receipt must not close an editor or discard its draft.
+  const doneShown = $derived(doneOpen ? secs.done : secs.done.filter((c) => c.action || c.notice || st.replyFor === c.key));
   const visible = $derived([...secs.needs, ...secs.working, ...doneShown]);
   const nav = $derived<InboxView>({ ...view, cards: visible });
   // The summary counts what the sections show (all machines, no filter).

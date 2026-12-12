@@ -38,7 +38,8 @@ Item {
     readonly property var view: service.view
     readonly property var cards: view ? view.cards : []
     readonly property var groups: Model.sections(cards, Model.activeFilter(machineFilter, service.settings))
-    readonly property var doneShown: doneOpen ? groups.done : groups.done.filter(c => c.action || c.notice)
+    readonly property string replyKey: keyState.replyFor ?? ""
+    readonly property var doneShown: doneOpen ? groups.done : groups.done.filter(c => c.action || c.notice || c.key === replyKey)
     readonly property var visibleCards: groups.needs.concat(groups.working, doneShown)
     readonly property var chips: Model.machineChips(view, service.settings)
 
