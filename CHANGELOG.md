@@ -7,6 +7,12 @@ config and the `acd/1` protocol may change without a major version bump.
 
 ## [Unreleased]
 
+### Added
+
+- Run `acd demo` to answer a sample question and check its receipt.
+  Use `acd status --redacted` for local source states and counts without
+  paths or prompt text. See the [setup recipes](docs/guides/setup.md).
+
 ### Fixed
 
 - The inbox keeps a source confirmation when the command result is lost.

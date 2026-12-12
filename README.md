@@ -38,6 +38,31 @@ the same daemon. The protocol is in
 > build from source.
 > Expect breaking changes to the config and protocol before 1.0.
 
+## Try it without a coding agent
+
+For a sample inbox, run `cd app && npm ci && npm run dev` from the
+repository root. Open `/preview.html?scene=main` on the URL Vite prints.
+This preview uses sample data and never sends an answer to a daemon.
+
+For a real round trip, [install the daemon](#install-the-daemon) from
+source and connect an inbox. Run `acd demo` on the daemon host. This
+command is new since v0.10.0. No hooks or model calls are needed.
+
+In the **Agent Caller demo** card, choose **Green** within 60 seconds.
+The terminal should print
+
+```text
+Demo received Green.
+Receipt accepted by acd. No command was run.
+```
+
+The demo removes the card after the answer or timeout. If interrupted,
+its lease expires automatically within 90 seconds of startup.
+
+See [setup recipes](docs/guides/setup.md) for a single Mac, a remote Linux
+host or the same repo on two machines. For help, share `acd status --redacted`
+from the agent host. Plain `acd status` can include private requests and paths.
+
 ## Screenshots
 
 The current Svelte UI, rendered with sample agents through the development
@@ -81,6 +106,7 @@ preview. These screenshots contain fixture data, not live sessions.
 | Codex hooks | Codex | One key through herdr |
 | herdr | Claude Code, Codex, others read-only | One option key, after checking the dialog on screen |
 | T3 Code | T3 threads | T3 RPC commands |
+| [Local producer API](crates/acd-protocol/PROTOCOL.md#8-producer-api-external-source) | Local programs such as [acd demo](crates/acd/src/demo.rs) | The producer fetches the answer and acknowledges the outcome |
 
 Answering through herdr needs the agent to run in a herdr pane that acd
 can identify. When it cannot, the request is shown read-only and you
@@ -242,7 +268,9 @@ prints:
 acd pair --host <machine>.<tailnet>.ts.net
 ```
 
-Then click **Add from clipboard** in the app's settings. The line carries the client token and the certificate pin. The
+Then click **Add from clipboard** in the app's settings. Verify the host
+and certificate pin, then click **Add machine** before changing the clipboard.
+The line carries the client token and the certificate pin. The
 app stores remote credentials in the Keychain; the local connection uses
 `acd.sock` and reads the local token from the daemon config directory.
 After `acd tls rotate`, pair remote machines again. On a remote Mac,

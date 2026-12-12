@@ -123,8 +123,9 @@ fn run(args: &[OsString]) -> Option<String> {
         if body.len() > MAX_BODY {
             return None;
         }
-        post(
+        request(
             &sock,
+            "POST",
             &format!("/hook/{agent}/{event}"),
             &headers,
             &body,
@@ -237,8 +238,26 @@ fn checked_socket(canon: &Path) -> Option<PathBuf> {
     Some(sock)
 }
 
-fn post(
+/// The built-in demo uses the same checked local transport as the shim.
+pub(crate) fn producer_request(
+    dir: &Path,
+    method: &'static str,
+    path: String,
+    body: Vec<u8>,
+) -> Option<String> {
+    let dir = dir.to_owned();
+    let deadline = Instant::now() + Duration::from_secs(if method == "GET" { 25 } else { 5 });
+    within(deadline, move || {
+        let dir = resolve(&dir)?;
+        let sock = checked_socket(&dir)?;
+        let token = crate::hook_token::load(&dir).ok()?.current;
+        request(&sock, method, &path, &[("X-Acd-Token".into(), token)], &body, deadline)
+    })
+}
+
+fn request(
     sock: &Path,
+    method: &str,
     path: &str,
     headers: &[(String, String)],
     body: &[u8],
@@ -250,7 +269,7 @@ fn post(
     let left = deadline.checked_duration_since(Instant::now())?;
     let _ = s.set_write_timeout(Some(left));
     let mut req = format!(
-        "POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n",
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n",
         body.len()
     );
     for (k, v) in headers {
