@@ -52,12 +52,16 @@ The [run notes and executable hashes](https://github.com/tonibergholm/agent-call
 identify the Linux debug builds from `fa35ead8`. Only Mac voice files and
 documentation changed between that build and `7746ef4e`.
 
-| Scenario | Evidence through #190 | Still required for acceptance |
+The [packaging rehearsal on 8d10ad1c](../../research/2026-12-12-packaging-rehearsal.md)
+used the merged source and verified the dry-run artifacts against the signed
+checksum manifest. The Mac builds still used ad-hoc signing.
+
+| Scenario | Evidence through #191 and its dry run | Still required for acceptance |
 |---|---|---|
 | Identical prompts | An older VM prompt appeared above the selected Omarchy card during undo. Escape cancelled Blue. Only Green reached the local producer. The remote prompt stayed pending until a separate Blue answer. Both showed confirmation. | Repeat with real worktrees and physical keyboards on Mac and Omarchy. QtTest sent the keys to an offscreen panel with a simulated shell host. |
 | Agent decisions | Disposable Claude profiles retained unrelated hooks through migration and removal. The [T3 races](#t3-approval-races-with-a-simulated-provider) used a simulated provider. | Exercise real Claude permissions, Codex in herdr, unsupported dialogs and terminal fallback with the daemon stopped. Check all three T3 wait states and linked and unlinked threads. |
-| Recovery | [Linux service races](#linux-evidence-from-the-december-12-branches) exercised both winners and a restart before acknowledgement. | Put the laptop to sleep after sending. Race the terminal and two graphical inboxes. Check both receipt histories after reconnect and daemon restart. |
-| Pairing and upgrades | The VM received confirmation over Tailscale IPv6. Six local socket version pairs acknowledged Green. The v0.9.0 inbox's follow-up to the new daemon sent zero prompts. | Repeat rotation, re-pairing, keyring recovery, mixed versions and rollback on clean accounts with candidate artifacts. |
+| Recovery | [Two packaged inbox services](../../research/2026-12-12-packaging-rehearsal.md#restart-before-acknowledgement) recovered across a daemon restart over Tailscale IPv6. Neither run showed a false confirmation or an automatic retry during observation. | Put the laptop to sleep after sending. Race the terminal and two graphical inboxes. Check both receipt histories after reconnect and daemon restart. |
+| Pairing and upgrades | Linux x86-64 passed fresh install, upgrade, rollback, rotation and re-pairing. [Seven version pairs](../../research/2026-12-12-packaging-rehearsal.md#mixed-versions-on-linux-x86-64) answered options. Both incompatible follow-ups sent zero prompts. | Check interactive keyring recovery and repeat the upgrade and rollback checks on clean accounts with final candidate artifacts. |
 | Mac voice and shortcuts | The [Mac job](https://github.com/tonibergholm/agent-caller/actions/runs/49014758155/job/150762219780) exercised overlapping downloads and delayed results after retry with controlled inputs. | Run [checks 1–16 and 8a](../../research/2026-10-13-voice-model-contract.md#live-checks-voice-steps-3-and-4-plan-task-12) on the signed app. Check real download failure and retry, shortcut registration failure and display removal. |
 | Mobile | CI built the Android APK. [Published platform limits](../../support.md) still apply. | Verify foreground answers on physical devices and the [signed iOS checks](2026-10-07-p1-followups.md#10-triage) for clipboard clearing, Keychain replacement and relaunch. |
 | First use and daily use | No independent trials or candidate days recorded here. | Record both [onboarding trials](#2-make-a-clean-install-diagnosable) and [seven days](#5-ship-a-candidate-and-decide) across two hosts and two inboxes. |
