@@ -55,8 +55,10 @@ export type Effect =
 const NONE: Effect = { kind: "none" };
 
 /** The card's agent can be opened in its source app (T3 Code, on the Mac). */
-export const canOpenSource = (card: CardView): boolean =>
-  card.live && !isMobile() && card.agent.open?.type === "t3_thread";
+export function canOpenSource(card: CardView): boolean {
+  const target = card.agent.open;
+  return card.live && !isMobile() && target?.type === "t3_thread" && !!target.environment_id && !!target.thread_id;
+}
 
 export function fromEvent(e: KeyboardEvent): KeyInput {
   const target = e.target as HTMLElement | null;

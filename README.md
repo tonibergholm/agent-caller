@@ -89,10 +89,10 @@ preview. These screenshots contain fixture data, not live sessions.
 - Says whether an answer landed: "Sent. Waiting for the agent to confirm.",
   then "Answer confirmed", "Answered from another inbox", "Answered.
   Inbox unknown." or "Not confirmed. Check the terminal."
-- For T3 threads, opens the thread in T3 from the Mac card ("Open in T3",
-  `O`), and shows a thread that waits on you without a request (for
-  example a background task that needs a sign-in), with a desktop
-  notification. `acd status` and the Mac panel warn a week before the T3
+- For T3 threads, the Mac card offers **Open in T3** (`O`) when a link
+  is available. If a background task needs a sign-in, the Mac app
+  notifies you and the card says why and where to continue.
+  `acd status` and the Mac panel warn a week before the T3
   token expires.
 - Shows any other agent that herdr detects, with its state and a screen
   preview when it is blocked. These agents are read-only.

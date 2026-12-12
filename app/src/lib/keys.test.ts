@@ -50,6 +50,10 @@ describe("keyboard", () => {
     expect(onKey(lv, { selected: "m/b", replyFor: null }, k("o")).effect).toEqual({ kind: "none" });
     const off = view({ cards: [{ ...linked, live: false }] });
     expect(onKey(off, { selected: "m/t", replyFor: null }, k("o")).effect).toEqual({ kind: "none" });
+    for (const [environment_id, thread_id] of [["", "t"], ["env", ""]]) {
+      linked.agent.open = { type: "t3_thread", environment_id, thread_id };
+      expect(onKey(lv, { selected: "m/t", replyFor: null }, k("o")).effect).toEqual({ kind: "none" });
+    }
   });
 
   test("Escape is always the single escape effect", () => {

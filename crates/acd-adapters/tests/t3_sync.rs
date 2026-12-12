@@ -1954,6 +1954,23 @@ async fn a_background_task_waiting_on_the_user_needs_you_without_a_request() {
     .await;
 }
 
+#[tokio::test]
+async fn background_input_wait_follows_the_latest_flag_then_task_id() {
+    let fake = FakeT3::start().await;
+    let mut child = subagent("child", "running");
+    child["pendingBackgroundTasks"] = json!([
+        {"taskId":"z", "needsUserAction":true, "description":"Older", "needsUserActionAt":"2026-12-12T09:00:00Z"},
+        {"taskId":"b", "needsUserAction":true, "description":"Sign in", "needsUserActionAt":"2026-12-12T10:00:00Z"},
+        {"taskId":"a", "needsUserAction":true, "description":"Other", "needsUserActionAt":"2026-12-12T10:00:00Z"},
+        {"taskId":"c", "awaited":true, "description":"Build"}
+    ]);
+    fake.put_thread(child);
+    let r = rig(fake).await;
+    let a = until("waiting child", || agent(&r, "child")).await;
+    assert_eq!(a.waiting_on.as_deref(), Some("Sign in"));
+    assert!(a.pending.is_none() && !a.can_send);
+}
+
 /// T3's environment id (`server.getConfig`) gives each agent a link back to
 /// its thread, built from the raw thread id; an older T3 that does not
 /// answer leaves agents without one.

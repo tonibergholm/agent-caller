@@ -212,7 +212,7 @@
     {/if}
   {:else if waitingOn !== null}
     <div class="waiting"><span class="waiting-label">Waiting on you</span> {waitingOn}</div>
-    {#if card.live}<div class="readonly">{card.agent.source === "t3" ? "Continue in T3" : readonlyLabel}</div>{/if}
+    {#if card.live}<div class="readonly">{card.agent.source === "t3" ? `Continue in T3 on ${card.machine_name}` : readonlyLabel}</div>{/if}
   {:else if card.live && !card.busy && !external}
     <!-- A needs-you card whose request is gone: the terminal is still where to answer.
          An external card kept for its resolution notice has nowhere to answer. -->
