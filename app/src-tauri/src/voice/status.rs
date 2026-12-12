@@ -96,7 +96,7 @@ pub fn current(app: &tauri::AppHandle) -> VoiceStatus {
         voice.model.state(),
         voice.voices.lock().unwrap().clone(),
     );
-    status.asset_install = *voice.speech.asset_install.lock().unwrap();
+    status.asset_install = voice.speech.install_status();
     status
 }
 

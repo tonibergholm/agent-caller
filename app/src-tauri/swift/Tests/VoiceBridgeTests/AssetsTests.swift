@@ -3,6 +3,29 @@ import VoiceBridgeC
 @testable import VoiceBridge
 
 final class AssetsTests: XCTestCase {
+    func testRetrySharesOnlyAnInFlightDownload() async {
+        let bridge = Bridge()
+        let box = Box()
+        let release = Gate("finish first download")
+        let first = Gate("first result")
+        let second = Gate("second result")
+        bridge.install { event in
+            guard event.kind == VB_EV_ASSETS else { return }
+            box.append(event)
+            if box.all.count == 1 { first.release() } else { second.release() }
+        }
+        let assets = Assets(bridge: bridge) { (Event(kind: VB_EV_CAPS), nil) }
+        let a = assets.install { await release.wait(); return VB_ERR_FAILED }
+        XCTAssertEqual(assets.install { VB_OK }, a)
+        release.release()
+        await first.wait()
+        let b = assets.install { VB_OK }
+        XCTAssertNotEqual(a, b)
+        await second.wait()
+        XCTAssertEqual(box.all.map(\.generation), [a, b])
+        XCTAssertEqual(box.all.map(\.code), [UInt32(VB_ERR_FAILED), UInt32(VB_OK)])
+    }
+
     /// Capability queries can finish out of order. An older result never
     /// replaces a newer one, in the cache or on the wire.
     /// Barrier: the first check waits on a gate until the second finished, and

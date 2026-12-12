@@ -90,8 +90,8 @@ pub fn dispatch(app: &AppHandle, ev: bridge::BridgeEvent) {
                 crate::settings_window::raise(app);
             }
         }
-        E::Assets { ok } => {
-            voice.speech.finish_install(ok);
+        E::Assets { generation, ok } => {
+            voice.speech.finish_install(generation, ok);
             emit_status(app);
         }
         E::System => voice.controller.system_stop(),
