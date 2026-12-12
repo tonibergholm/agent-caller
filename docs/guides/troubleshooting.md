@@ -27,7 +27,7 @@ connection is pinged after 15 s and dropped after 10 s more without reply.
 | `auth failed: The token was rejected. Re-pair this machine.` | The client token changed (`acd token rotate client`, close code 4401) or the line was wrong. | Run `acd pair`, remove the machine, add the new line. |
 | `auth failed: acd rejected client.token; re-reading it` | The local app's token file changed. | Wait: it re-reads the file. |
 | `identity changed: Server identity changed. Re-pair this machine.` | The certificate does not match the pin (`acd tls rotate`, a reinstall, or another host at that address). Retried every 30 s, never trusted. | If you did it, `acd pair` and re-add. If not, do not re-pair: see [security-for-users.md](security-for-users.md). |
-| `incompatible: Update the inbox and daemon together, then reconnect.` | The inbox and `acd` do not share a protocol version. Older clients may say `unsupported protocol`. | Update both, restart the service and press Retry. |
+| `incompatible: Update the inbox and daemon together, then reconnect.` | The inbox and `acd` do not share a protocol version. Older clients may say `unsupported protocol`. | Update both, restart the service and press Retry. Android shows `attention` and has no Retry button. Save any drafts before restarting. If the app is still running, use **Force stop** in Android settings and reopen it. |
 | `local unavailable: <reason>` | The local socket or token is unusable (next table). | Fix the file named. |
 | `local unavailable: the local acd.sock endpoint is unavailable on this platform; pair a remote machine instead` | Windows and Android have no local endpoint. | Pair a remote machine. |
 
