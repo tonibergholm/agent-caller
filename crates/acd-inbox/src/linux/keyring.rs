@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 
 use secret_service::{EncryptionType, Error, SecretService};
-use zbus::zvariant::{OwnedObjectPath, OwnedValue, Value};
+use zbus::{OwnedObjectPath, OwnedVariant, Variant};
 
 use crate::secrets::{BackendError, SecretBackend};
 
@@ -113,14 +113,14 @@ async fn write_in(ss: &SecretService<'_>, key: &str, value: &str) -> Result<(), 
             "/org/freedesktop/secrets",
             Some("org.freedesktop.Secret.Service"),
             "OpenSession",
-            &("plain", Value::from("")),
+            &("plain", Variant::from("")),
         )
         .await
         .map_err(bus)?;
-    let (_, session): (OwnedValue, OwnedObjectPath) = reply.body().deserialize().map_err(|_| BackendError::Failed)?;
-    let mut props: HashMap<&str, Value<'_>> = HashMap::new();
-    props.insert("org.freedesktop.Secret.Item.Label", Value::from(format!("agent-caller machine {key}")));
-    props.insert("org.freedesktop.Secret.Item.Attributes", Value::from(attributes(key)));
+    let (_, session): (OwnedVariant, OwnedObjectPath) = reply.body().deserialize().map_err(|_| BackendError::Failed)?;
+    let mut props: HashMap<&str, Variant<'_>> = HashMap::new();
+    props.insert("org.freedesktop.Secret.Item.Label", Variant::from(format!("agent-caller machine {key}")));
+    props.insert("org.freedesktop.Secret.Item.Attributes", Variant::from(attributes(key)));
     let secret = (session.clone(), Vec::<u8>::new(), value.as_bytes().to_vec(), CONTENT_TYPE);
     let result = conn
         .call_method(

@@ -3,7 +3,7 @@ use std::collections::HashMap;
 
 use futures_util::StreamExt;
 use tokio::sync::mpsc;
-use zbus::{Connection, names::BusName, proxy, zvariant::Value};
+use zbus::{Connection, Variant, names::BusName, proxy};
 
 use crate::notify::{ActionSignal, NotifyBackend, NotifyError, OPEN_ACTION};
 
@@ -25,7 +25,7 @@ trait Notifications {
         summary: &str,
         body: &str,
         actions: &[&str],
-        hints: HashMap<&str, Value<'_>>,
+        hints: HashMap<&str, Variant<'_>>,
         expire_timeout: i32,
     ) -> zbus::Result<u32>;
 

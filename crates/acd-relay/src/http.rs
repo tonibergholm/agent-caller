@@ -88,6 +88,7 @@ impl HttpClient {
         if n == 0 {
             return Err(HttpError::Tls);
         }
+        #[allow(deprecated, reason = "Keep the workspace ring provider until a post-quantum migration is tested")]
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         let cfg = rustls::ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
