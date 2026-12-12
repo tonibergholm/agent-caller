@@ -49,6 +49,12 @@ Dependabot groups all npm and Cargo updates for these two shells into
 one weekly PR. Review the other dependencies in that PR too. Restricting
 the group to Tauri packages would skip routine updates for the rest.
 
+The [first group](https://github.com/tonibergholm/agent-caller/pull/176)
+updated both Rust shells and the shared frontend. It also changed a
+dependency in `crates/acd-app-core`. When that happens, check the root
+and `apps/android` Cargo locks too. Run `npm ci` in `app` to catch peer
+conflicts such as a TypeScript major that `svelte-check` cannot use.
+
 Run `python3 scripts/check-tauri.py` from the root with Python 3.11+.
 This catches drift before compilation in the portability job. The Mac
 job still runs the CLI's own version check during `tauri build` at the
@@ -79,9 +85,9 @@ Follow the [iOS build guide](../apps/ios/README.md) separately.
 3. In `CHANGELOG.md`, add a `## [X.Y.Z] - YYYY-MM-DD` section above the
    entries in `[Unreleased]`, and move those entries into it.
 4. Run `scripts/check-version.sh vX.Y.Z`. It prints the version when every
-   file agrees, the tag matches and the CHANGELOG has the section. Run
-   `scripts/tests/run.sh` for the installer, version and notes tests. CI runs
-   them too.
+   file agrees, the tag matches and the CHANGELOG has the section. With
+   Python 3.11+ and `jq` on your PATH, run `scripts/tests/run.sh` for the
+   installer, version, release notes and Tauri checks. CI runs them too.
 5. Dry run: in the Actions tab, run the Release workflow from `main` with
    **Run workflow**. Download the `dist-all` artifact from the run and unzip
    it into an empty folder. That folder holds every archive, the dmg and
