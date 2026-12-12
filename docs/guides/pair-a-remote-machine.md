@@ -10,7 +10,7 @@ runs on the machine you sit at.
 cargo install --path crates/acd --locked   # or install a release
 acd init
 acd service install
-acd pair --host <machine>.<tailnet>.ts.net
+acd pair
 ```
 
 `acd pair` prints one line:
@@ -19,10 +19,11 @@ acd pair --host <machine>.<tailnet>.ts.net
 acd://<host>:47800?pin=sha256:<43 characters>#<client token>
 ```
 
-- The host is what you passed to `--host`. Without `--host`, `acd` asks the
-  Tailscale CLI for this machine's name (`tailscale status --json`) and uses
-  its DNS name, or its first Tailscale address. If the CLI is missing it
-  fails with `Tailscale CLI not found` and you pass `--host`.
+- `acd` asks the Tailscale CLI for this machine's DNS name
+  (`tailscale status --json`) and falls back to its first Tailscale address.
+  If the CLI is missing or the name doesn't resolve on the inbox machine,
+  run `acd pair --host 100.101.102.103`, replacing the example address
+  with the remote machine's Tailscale IP.
 - The port is `port` in `config.toml` (default 47800).
 - The **pin** is the SHA-256 of this daemon's TLS certificate. The client
   connects over TLS 1.3 and refuses any other certificate.
@@ -60,7 +61,7 @@ could reach. Keep the new token and pairing line private.
 
 ```sh
 acd token rotate client     # prints the new token (not a pairing line)
-acd pair --host <machine>.<tailnet>.ts.net
+acd pair
 ```
 
 The daemon re-reads `client.token` every 2 seconds. It closes every client
