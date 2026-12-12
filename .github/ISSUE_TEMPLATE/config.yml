@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem privately
+    url: https://github.com/tonibergholm/agent-caller/security/advisories/new
+    about: Use a private report for a wrong-target answer, exposed credential or other security concern.

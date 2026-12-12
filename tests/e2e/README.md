@@ -11,6 +11,22 @@ scenarios run `claude --model haiku`; Codex scenarios `codex -m gpt-5.6-terra` (
 Prerequisites: `just`, `jq` >= 1.6, `curl`, `shasum`, `sandbox-exec` (macOS), `python3` (stdlib only), `herdr` 0.9.x
 (its headless server; no tmux), `claude`, `codex`, `t3`, and a built `acd` (`cargo build --release -p acd --locked`).
 
+## Separate Linux compatibility check
+
+Run this independently of `just e2e`. No provider, desktop, keyring or
+tailnet is required. Build each revision on Linux with
+`cargo build --locked -p acd -p acd-inbox`. Keep each binary pair
+in a separate directory. Pass the current build with `acd demo` first.
+
+```sh
+python3 tests/e2e/mixed_versions.py target/debug /tmp/v0.10.0 /tmp/v0.9.0
+```
+
+Each ordered pair gets a fresh temporary home, loopback-only daemon and
+local inbox service. The test picks Green through the service socket and
+requires the demo to confirm its receipt. See the [recorded run](../../docs/research/2026-12-12-mixed-versions.md)
+for the scope of this check.
+
 ## Preconditions
 
 - **Your own acd hooks in `~/.codex/hooks.json` must be untrusted (or disabled).** Codex isolation from your real

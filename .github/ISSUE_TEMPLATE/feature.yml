@@ -1,0 +1,22 @@
+name: Feature request
+description: Describe a workflow that Agent Caller could improve.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use fictional examples. Leave out private names, paths, prompts, commands, tokens and pairing lines.
+        [Report security problems privately](https://github.com/tonibergholm/agent-caller/security/advisories/new).
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What are you trying to do?
+      description: Which agent, host and inbox are involved? What do you do today?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a successful result look like?
+      description: Include how you would know the answer reached the intended agent, if relevant.
+    validations:
+      required: true

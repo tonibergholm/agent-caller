@@ -1,20 +1,26 @@
 # Documentation index
 
-Start with the [roadmap](superpowers/plans/2026-10-07-roadmap.md) for status
+Start with the [1.0 plan](superpowers/plans/2026-12-12-open-source-1.0.md) for status
 and the [known gaps](superpowers/plans/2026-10-07-p1-followups.md) for open
 work. The wire contract is
 [`crates/acd-protocol/PROTOCOL.md`](../crates/acd-protocol/PROTOCOL.md). Specs
-say what was decided. Plans are historical briefs: do not replay their task
-lists. Research files are dated evidence.
+say what was decided. Older phase plans are historical briefs.
+Research files are dated evidence.
 
 ## Status
 
+- [Platform support and upgrade window](support.md)
+- [Contributing and fixture tests](../CONTRIBUTING.md)
+- [1.0 proposal and qualification gates](superpowers/plans/2026-12-12-open-source-1.0.md)
+- [Agent interoperability research](research/2026-12-12-agent-interoperability.md)
+- [Mixed-version Linux answer checks](research/2026-12-12-mixed-versions.md)
 - [Roadmap and status](superpowers/plans/2026-10-07-roadmap.md): what merged, what is next, what only the owner can do.
 - [Known gaps](superpowers/plans/2026-10-07-p1-followups.md): open items by area, owner decisions, 1.0 triage.
 - [Threat model and reporting](../SECURITY.md).
 
 ## User guides (`guides/`)
 
+- [Try a local demo and set up one or two hosts](guides/setup.md)
 - [Install and pair on a Mac](guides/install-and-pair-mac.md)
 - [Pair a remote machine over Tailscale](guides/pair-a-remote-machine.md)
 - [Install on Omarchy (Linux)](guides/install-omarchy.md)
