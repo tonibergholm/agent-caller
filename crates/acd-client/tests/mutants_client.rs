@@ -595,9 +595,9 @@ async fn hiding_idle_agents_cancels_a_countdown_on_one() {
     view_until(&ib, "the idle card", |v| v.cards.iter().any(|c| c.key == "m1/a1")).await;
     ib.reply("m1/a1", "hello".into()).unwrap();
     view_until(&ib, "the countdown", |v| v.actions.len() == 1).await;
-    ib.set_show_idle(false);
+    ib.set_show_idle(false).unwrap();
     assert!(!ib.settings().show_idle);
     view_until(&ib, "the countdown to end", |v| v.actions.is_empty()).await;
-    ib.set_show_idle(true);
+    ib.set_show_idle(true).unwrap();
     assert!(ib.settings().show_idle);
 }

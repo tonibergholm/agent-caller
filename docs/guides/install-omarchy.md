@@ -76,8 +76,10 @@ and **Working**.
 - A card that cannot be answered here says so ("Answer this one in the
   terminal.", or "Scroll the whole card into view to answer it, or answer in
   the terminal."). Answer those in the agent's terminal.
-- Settings in the panel: **Show idle agents**, **Show subagents**,
-  **Show hook-only agents**, **Notifications**.
+- The panel remembers **Show idle agents**, **Show subagents** and
+  **Show hook-only agents** across service restarts. If a visibility
+  change fails to save, any pending countdown can still finish. Use
+  Esc to undo the newest pending action.
 
 New requests raise a desktop notification while the panel is closed.
 Turn them off with the **Notifications** toggle.

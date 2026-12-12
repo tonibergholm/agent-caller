@@ -295,7 +295,7 @@ async fn reply_goes_through_the_undo() {
     idle["pending"] = Value::Null;
     c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":2,"agent":idle}))
         .await;
-    ib.set_show_idle(true);
+    ib.set_show_idle(true).unwrap();
     view_until(&ib, "reply card", |v| v.cards.iter().any(|c| c.can_reply)).await;
     assert_eq!(ib.reply("m1/a1", "   ".into()), Err(PickError::BadText));
     ib.reply("m1/a1", "next step".into()).unwrap();
@@ -330,7 +330,7 @@ async fn a_reply_carries_the_incarnation_the_user_saw() {
     let (f, c, ib) = setup().await;
     c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":2,"agent":idle_with_incarnation("i1")}))
         .await;
-    ib.set_show_idle(true);
+    ib.set_show_idle(true).unwrap();
     view_until(&ib, "reply card", |v| {
         v.cards.iter().any(|c| c.can_reply && c.agent.incarnation.as_deref() == Some("i1"))
     })
@@ -350,7 +350,7 @@ async fn a_reply_is_not_sent_to_a_replaced_agent() {
     let (f, c, ib) = setup().await;
     c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":2,"agent":idle_with_incarnation("i1")}))
         .await;
-    ib.set_show_idle(true);
+    ib.set_show_idle(true).unwrap();
     view_until(&ib, "reply card", |v| {
         v.cards.iter().any(|c| c.can_reply && c.agent.incarnation.as_deref() == Some("i1"))
     })
@@ -373,7 +373,7 @@ async fn a_reply_is_not_sent_to_a_replaced_agent() {
 #[tokio::test]
 async fn a_card_key_of_a_replaced_agent_names_no_card() {
     let (f, c, ib) = setup().await;
-    ib.set_show_idle(true);
+    ib.set_show_idle(true).unwrap();
     c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":2,"agent":idle_with_incarnation("i1")}))
         .await;
     view_until(&ib, "i1 card", |v| v.cards.iter().any(|c| c.key == "m1/a1#i1")).await;
@@ -396,7 +396,7 @@ async fn a_card_key_of_a_replaced_agent_names_no_card() {
 #[tokio::test]
 async fn an_ambiguous_card_key_names_no_card() {
     let (f, c, ib) = setup().await;
-    ib.set_show_idle(true);
+    ib.set_show_idle(true).unwrap();
     c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":2,"agent":idle_with_incarnation("i1")}))
         .await;
     let mut twin = idle_with_incarnation("i1");
@@ -1234,6 +1234,19 @@ async fn subagents_are_hidden_and_silent_until_shown() {
     .await;
     ib.set_show_subagents(false).unwrap();
     view_until(&ib, "hidden again", |v| v.cards.len() == 1 && v.tray.needs_you == 1).await;
+}
+
+#[tokio::test]
+async fn idle_visibility_is_saved_before_it_changes_in_memory() {
+    let d = tempfile::tempdir().unwrap();
+    let path = d.path().join("settings.json");
+    let ib = empty_inbox(Arc::new(MemorySecrets::default()), Some(path.clone()));
+    ib.set_show_idle(true).unwrap();
+    assert!(Settings::load_or_init(&path).unwrap().show_idle);
+    std::fs::create_dir(path.with_extension("json.tmp")).unwrap();
+    assert!(ib.set_show_idle(false).is_err());
+    assert!(ib.settings().show_idle);
+    assert!(Settings::load_or_init(&path).unwrap().show_idle);
 }
 
 #[tokio::test]
@@ -2233,8 +2246,11 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_blocked_secret_write_never_stops_a_cancel_or_a_listing() {
-    let (f, _c, ib, gate) = setup_gated(held(), None).await;
-    let id = ib.pick("m1/a1", ANSWER_REQ, "allow", 1).unwrap();
+    let (f, c, ib, gate) = setup_gated(held(), None).await;
+    ib.set_show_idle(true).unwrap();
+    c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":2,"agent":idle_with_incarnation("i1")})).await;
+    view_until(&ib, "idle reply", |v| v.cards.iter().any(|c| c.key == "m1/a1#i1" && c.can_reply)).await;
+    let id = ib.reply("m1/a1#i1", "next step".into()).unwrap();
     let pairing = {
         let _hold = gate.hold(&gate.hold_set);
         let pairing = {
@@ -2242,6 +2258,10 @@ async fn a_blocked_secret_write_never_stops_a_cancel_or_a_listing() {
             tokio::task::spawn_blocking(move || ib.pair_machine(&line).map(|e| e.key))
         };
         until("the secret write", || gate.entered.load(SeqCst) == 1).await;
+        let ib2 = ib.clone();
+        let error = blocking(move || ib2.set_show_idle(false)).await.unwrap_err();
+        assert!(error.contains("Nothing was hidden"));
+        assert!(ib.settings().show_idle, "a refused hide leaves the view unchanged");
         let ib2 = ib.clone();
         assert!(blocking(move || ib2.cancel(&id)).await);
         let ib2 = ib.clone();
