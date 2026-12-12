@@ -105,3 +105,35 @@ The build used base `2b2e17b3` and client view blob
 `c274f5010983588674c3541f5ad548bed55f4de16f306d7af42c4033909a032f` for
 `acd` and `3fdfd74eb53c0e87fb14c274763604d965af51d1325261855d88b5b8b9dcd179`
 for `acd-inbox`.
+
+## Upgrade order over Tailscale IPv6
+
+On 12 December 2026 the demo received Green and the daemon accepted
+the receipt in all five runs. **Upgrade the daemon to retain the receipt.**
+Updating only the inbox left no card in the first settled service view.
+
+| Omarchy daemon | VM inbox | First view after the choice was no longer actionable, counting down or busy |
+|---|---|---|
+| Dependencies | v0.10.0 | No card |
+| v0.10.0 | Dependencies | No card |
+| Dependencies and receipts | Dependencies and receipts | One card with “Answer confirmed” |
+| Dependencies and receipts | v0.10.0 | One card with “Answer confirmed” |
+| v0.10.0 | Dependencies and receipts | No card |
+
+The daemon listened on its Tailscale IPv6 address on Omarchy (Linux
+7.3.6-arch1-4-t2, Tailscale 1.104.7). The Linux VM (7.0.0-1021-gcp,
+Tailscale 1.106.5) ran a non-root inbox service with a disposable keyring.
+Each run paired over TLS, waited for Online and selected Green through
+the service socket with the displayed request ID and revision. The demo
+producer used the development CLI in each pair, including when the
+daemon was v0.10.0. These checks cover service views, not graphical
+visibility, notice duration or execution of a provider command.
+
+Both hosts used Linux x86-64. The development builds used the debug
+profile. We stripped the daemon copies before transferring them.
+
+| Build | acd SHA-256 | acd-inbox SHA-256 |
+|---|---|---|
+| Published v0.10.0 | `f0a7a1ff3358a5eed2965187121e42ee0a3519efebac127fb78acec18aa16fbf` | `08b71f7456158ae5028785196c4209b7e22ee3a4517dff740b74219166290a16` |
+| Dependencies (f70c7cff) | `c72a6d870dde1b666cf195a67cc19cf54d18e153083230e37144b6cb273c3a57` | `2d56ce686d6f4fa81d5a9bebd9b3461d72b2316110c856e1c42cd173657bf008` |
+| Dependencies and receipts (f70c7cff plus ded69382, tree `dea5b19fa0f64a79c68031f0d0d07117fe52f5f3`) | `b3a05b04afecff4034fbe619daa25ad1382aefe84489710635c6d46609544535` | `07a442cd48b1dbfd24547b5d932bc74577df445a3e0365dcd91bd18750ef791b` |
