@@ -56,6 +56,35 @@ from `7b1ca4d7`. Both newer builds report 0.10.0.
 | v0.10.0 | `f0a7a1ff3358a5eed2965187121e42ee0a3519efebac127fb78acec18aa16fbf` | `08b71f7456158ae5028785196c4209b7e22ee3a4517dff740b74219166290a16` |
 | Development | `e12f720cfec7e53c2388987961413a677908036731b99971302374848c604211` | `a0da12644c7a350c71106de3233082f3488b91d548f2920ecb31ceeb3ab3fa48` |
 
+## Combined Linux build and rollback
+
+On 12 December 2026 we repeated the checks with an unpublished x86-64
+build from tree `a340ff5ee01a9aa81c1398dcd5cc457e805f00a5`. It combined
+`3e7834dc` with the changes from `ab3294df`, `099b8155`, `75c4b6f7`,
+`9cd5ac08`, `0112bb7f`, `e9d7851b`, `9979ead2` and `57eb10bf`.
+Rust 1.100.1 built both programs with the release workflow's locked
+commands. The version remained 0.10.0.
+
+| Artifact | SHA-256 |
+|---|---|
+| acd | `fec68e1c9db2f4a14e89a43fa8542dbb283bf546a88bce456d85c9841aa2ef3c` |
+| acd-inbox | `51a56b8363116b336c492b965dc94c2927b241bfb1fe5382df310a89a8993baf` |
+| Local tar archive | `6fc88fb962688d5be00dffdd7cc91d670468402fac243484861bcc5f41d03c1f` |
+
+- The [local socket test](../../tests/e2e/mixed_versions.py) received
+  Green and an accepted receipt in all six ordered pairs across this
+  build, v0.9.0 and published v0.10.0.
+- All four paired rows involving Development gave the same results
+  with this build substituted. The v0.9.0 inbox's follow-up was rejected
+  with zero prompts. Each other follow-up reached the fixture once,
+  including a separate run with both sides on the combined build.
+- We installed published v0.10.0, upgraded from the local archive and
+  rolled back to published v0.10.0 in one disposable home. Each stage
+  passed the checksum check, reused the original pairing after setup,
+  cancelled paired Blue and acknowledged local Blue and paired Green.
+  Rollback restored both published executable hashes. The container
+  lacked `gh`, so the installer skipped attestation verification.
+
 ## Linux architectures
 
 The published v0.10.0 binaries also passed the same three steps across
