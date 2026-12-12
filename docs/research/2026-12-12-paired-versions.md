@@ -56,5 +56,26 @@ from `7b1ca4d7`. Both newer builds report 0.10.0.
 | v0.10.0 | `f0a7a1ff3358a5eed2965187121e42ee0a3519efebac127fb78acec18aa16fbf` | `08b71f7456158ae5028785196c4209b7e22ee3a4517dff740b74219166290a16` |
 | Development | `e12f720cfec7e53c2388987961413a677908036731b99971302374848c604211` | `a0da12644c7a350c71106de3233082f3488b91d548f2920ecb31ceeb3ab3fa48` |
 
-Physical hosts, Tailscale routing, real herdr sessions, graphical panels
+## Linux architectures
+
+The published v0.10.0 binaries also passed the same three steps across
+architectures. The x86-64 programs ran natively. The aarch64 programs
+ran under QEMU user mode 10.2.1 with the Ubuntu arm64 cross libraries
+(glibc 2.43 and libgcc). The separate demo producer came from `5c1ed9da`
+(`acd` SHA-256 `520dee352fa1e0500f81edcb48ccf7f61722a967cc26465a9ba571ade8073c0a`).
+
+| Daemons | Inbox | After cancelling the paired Blue choice | Paired herdr fixture |
+|---|---|---|---|
+| aarch64 | x86-64 | Local Blue, paired Green, both acknowledged | One matching prompt |
+| x86-64 | aarch64 | Local Blue, paired Green, both acknowledged | One matching prompt |
+
+The aarch64 SHA-256 digests were
+`713c3bd93117aeb1ac7ce493cefa49bdcbe90eb16ff78d62bb4fd18f30854428` for
+`acd` and `7f32d2554563d1d22f600ea1b55f74bfd9643d139c4ac3d1bc0b9b9767814419`
+for `acd-inbox`. The x86-64 digests are in the v0.10.0 row above.
+`readelf -d` showed that all four binaries require `libgcc_s.so.1`.
+The highest glibc symbol version in `readelf --version-info` was
+`GLIBC_2.34`. This does not establish a minimum supported glibc version.
+
+Native ARM hardware, physical hosts, Tailscale routing, real herdr sessions, graphical panels
 and packaged 1.0 candidates remain outside this check.
