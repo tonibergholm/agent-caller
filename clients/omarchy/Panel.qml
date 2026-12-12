@@ -616,6 +616,18 @@ Item {
                     width: parent.width
                     spacing: Commons.Style.spacing.lg
 
+                    Repeater {
+                        model: Model.machineNotes(panel.view, Model.activeFilter(panel.machineFilter, panel.service.settings))
+                        delegate: Label {
+                            required property string modelData
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            color: panel.muted
+                            text: modelData
+                        }
+                    }
+
                     Label { visible: panel.groups.needs.length > 0; color: panel.muted; text: "Needs you" }
                     Repeater { model: panel.groups.needs; delegate: CardItem { required property var modelData; inbox: panel; card: modelData } }
 
