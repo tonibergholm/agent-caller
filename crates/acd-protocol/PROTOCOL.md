@@ -306,7 +306,12 @@ code 4408.
   a `request.answer` without `revision` with `bad_request`: nothing is
   claimed or delivered, and the id is released like any other refusal. A
   daemon that predates revisions does not advertise `answer.revision` and
-  does not check one.
+  does not check one. For example, the [welcome](examples/server/welcome.json)
+  advertises `answer.revision`. The [agent update](examples/server/agent.updated.json)
+  shows request `r7` at revision 1, so the [answer](examples/client/request.answer.json)
+  echoes both values. The [resolution](examples/server/request.resolved.json)
+  records the accepted option. Without an `answer_id`, it cannot identify
+  which inbox supplied that answer.
 - **Incarnations and follow-ups.** An id can outlive the agent behind it: a
   herdr pane id stays when one agent exits and another starts in the pane.
   An `Agent` may carry an opaque `incarnation` that changes when the agent
