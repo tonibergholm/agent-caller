@@ -552,14 +552,15 @@ enough. The evidence per answer path:
   `answer_id`. Command ids are client-generated UUIDs and are shown to
   every client of the daemon; they carry no authority (idempotency is
   scoped by `client.id`). A daemon that predates the field never sends it.
-- **What a client shows.** `by: "inbox"` with an `answer_id` the client
-  sent reads "confirmed"; with another id, "answered from another inbox";
-  without one (an older daemon), nothing about whose answer it was. While
-  the request is `answering`, a client shows the answer as sent and waiting
-  for confirmation, never as confirmed. `by: "uncertain"`, and a client's
-  own lost result, read "not confirmed". A client remembers its answer ids
-  in memory: after a client restart, a later resolution of its own answer
-  reads as another inbox's.
+- **What a client shows.** A `by: "inbox"` resolution confirms a local
+  answer only when the machine, daemon epoch, request and answer ID match.
+  That confirmation stands even if the command result is lost. A different
+  winner on a request the client saw open live or tried to answer reads
+  "Answered from another inbox". With a named claim but no retained history
+  (for example after restart), show "Answered. Inbox unknown." Older daemons
+  that omit the ID provide no attribution. While the request is `answering`,
+  show sent and waiting for confirmation. An uncertain resolution or lost
+  result without confirmation reads "Not confirmed".
 - **`external`.** The producer acknowledges the answer it fetched (§8).
   `applied` resolves `by: "inbox"`; `rejected` resolves `by: "agent"` with
   reason `rejected`; `failed`, an unacknowledged answer past its deadline

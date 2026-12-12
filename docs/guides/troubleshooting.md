@@ -85,6 +85,7 @@ the origin is in `allowed_origins` (empty by default).
 | Sent. Waiting for the agent to confirm. | The answer is on its way. The card waits for the source to say it landed. |
 | Answer confirmed | The source confirmed the answer this inbox sent. |
 | Answered from another inbox | The source confirmed an answer from another client. |
+| Answered. Inbox unknown. | The source confirmed an inbox answer, but this client lacks the history to identify it. This can happen after a restart. |
 | Answered elsewhere | Someone answered first (terminal, another client). Nothing to do. |
 | Answered in the terminal | You answered in the terminal. |
 | Not confirmed. Check the terminal. | The answer may or may not have reached the agent. Look at the agent. |

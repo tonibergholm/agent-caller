@@ -7,6 +7,14 @@ config and the `acd/1` protocol may change without a major version bump.
 
 ## [Unreleased]
 
+### Fixed
+
+- The inbox keeps a source confirmation when the command result is lost.
+  It reports unknown ownership when answer history is missing and clears
+  the receipt when a new request replaces the old one.
+  A resolved prompt immediately stops accepting answers even if the next
+  agent update is delayed.
+
 ## [0.10.0] - 2026-12-11
 
 Update `acd`, the Mac app, `acd-inbox` and the Omarchy plugin together: an

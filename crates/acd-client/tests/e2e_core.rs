@@ -386,6 +386,8 @@ async fn the_answering_inbox_sees_confirmed_and_another_inbox_sees_answered_else
     let d = common::daemon_with(fake.clone()).await;
     let mine = inbox(&d);
     let other = inbox_as(&d, "22222222-2222-4222-8222-222222222222");
+    // A live opening gives the observer the complete history of this claim.
+    wait_machine_status(&other, "observer online", |s| *s == MachineStatus::Online).await;
     let request_id = observe_pending(&d.core, "a1", "k1");
     for i in [&mine, &other] {
         wait_view(i, "answerable request", |v| card(v, "m1/a1").is_some_and(|c| c.answerable)).await;

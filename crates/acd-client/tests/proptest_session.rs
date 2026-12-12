@@ -157,6 +157,7 @@ impl World {
         match &applied {
             Applied::Resolved { request_id, .. } => {
                 self.resolved.insert(request_id.clone());
+                self.check_published()?;
             }
             Applied::Changed | Applied::Opened(_) => self.check_published()?,
             _ => {}
@@ -444,13 +445,7 @@ fn answerable_then_resolved() -> (World, acd_protocol::Request, Vec<acd_client::
     (w, request, cards)
 }
 
-/// FINDING, not a fix (production code is untouched): `Session::apply` leaves
-/// `agent.pending` as it was on `request.resolved`, and `build_view` marks it
-/// answerable until the daemon's following `agent.updated` replaces the agent.
-/// Shrunk input: [snapshot with answerable r1, request.resolved(r1)], no
-/// follow-up. Un-ignore this when the client clears the request itself.
 #[test]
-#[ignore = "finding: a resolved request stays answerable until the following agent.updated"]
 fn a_resolved_request_is_not_answerable_before_the_following_agent_update() {
     let (_w, request, cards) = answerable_then_resolved();
     for card in cards {

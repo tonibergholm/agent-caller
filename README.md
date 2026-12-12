@@ -59,8 +59,8 @@ preview. These screenshots contain fixture data, not live sessions.
   rule it will save. A `Bash` card shows the command with the directory it
   runs in.
 - Says whether an answer landed: "Sent. Waiting for the agent to confirm.",
-  then "Answer confirmed", "Answered from another inbox" or "Not
-  confirmed. Check the terminal."
+  then "Answer confirmed", "Answered from another inbox", "Answered.
+  Inbox unknown." or "Not confirmed. Check the terminal."
 - For T3 threads, opens the thread in T3 from the Mac card ("Open in T3",
   `O`), and shows a thread that waits on you without a request (for
   example a background task that needs a sign-in), with a desktop

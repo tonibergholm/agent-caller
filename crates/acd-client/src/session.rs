@@ -295,18 +295,26 @@ impl Session {
                 message,
                 answer_id,
                 ..
-            } => Applied::Resolved {
-                request_id: request_id.clone(),
-                agent_id: agent_id.clone(),
-                by: *by,
-                option_id: option_id.clone(),
-                answer_id: answer_id.clone(),
-                reason: *reason,
-                message: message.clone().map(|mut m| {
-                    clean(&mut m);
-                    m
-                }),
-            },
+            } => {
+                // The following agent.updated can be delayed or lost.
+                if let Some(agent) = self.agents.get_mut(agent_id)
+                    && agent.pending.as_ref().is_some_and(|p| p.id == *request_id)
+                {
+                    agent.pending = None;
+                }
+                Applied::Resolved {
+                    request_id: request_id.clone(),
+                    agent_id: agent_id.clone(),
+                    by: *by,
+                    option_id: option_id.clone(),
+                    answer_id: answer_id.clone(),
+                    reason: *reason,
+                    message: message.clone().map(|mut m| {
+                        clean(&mut m);
+                        m
+                    }),
+                }
+            }
             _ => Applied::Ignored,
         }
     }

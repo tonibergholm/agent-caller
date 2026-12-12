@@ -19,6 +19,7 @@ pub const NOTICE_NOT_CONFIRMED: &str = "Not confirmed. Check the terminal.";
 pub const NOTICE_CONFIRMED: &str = "Answer confirmed";
 /// The source confirmed an inbox answer, but not the one this inbox sent.
 pub const NOTICE_ANSWERED_BY_ANOTHER: &str = "Answered from another inbox";
+pub const NOTICE_INBOX_UNKNOWN: &str = "Answered. Inbox unknown.";
 pub const NOTICE_OFFLINE_NOT_SENT: &str = "Offline. Nothing was sent.";
 pub const NOTICE_REQUEST_CHANGED: &str = "The request changed. Nothing was sent.";
 pub const NOTICE_NOT_PAIRED: &str =

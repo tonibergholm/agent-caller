@@ -113,16 +113,21 @@ pub(crate) struct Inflight {
     pub reply: oneshot::Sender<Outcome>,
 }
 
-/// How many recent answer ids a machine remembers to recognise its own
-/// answer in `request.resolved.answer_id`.
-const OWN_ANSWERS: usize = 256;
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum AnswerOwner {
+    ThisInbox,
+    OtherInbox,
+    Unknown,
+}
+
+/// Bounded, per-machine history for this daemon epoch.
+const RECEIPT_HISTORY: usize = 256;
 
 #[derive(Default)]
 pub(crate) struct Commands {
     items: HashMap<String, Inflight>,
-    /// The ids of this client's recent `request.answer` commands, kept after
-    /// their result: the resolution can come much later.
-    answers: std::collections::VecDeque<String>,
+    /// Openings and local answer IDs survive a result until the later resolution.
+    answers: std::collections::VecDeque<(String, Option<String>)>,
 }
 
 impl Commands {
@@ -139,11 +144,8 @@ impl Commands {
             return None;
         }
         let id = uuid::Uuid::new_v4().to_string();
-        if matches!(cmd, Command::Answer { .. } | Command::AnswerText { .. }) {
-            if self.answers.len() == OWN_ANSWERS {
-                self.answers.pop_front();
-            }
-            self.answers.push_back(id.clone());
+        if let Command::Answer { request_id, .. } | Command::AnswerText { request_id, .. } = &cmd {
+            self.remember(request_id, Some(id.clone()));
         }
         let mut msg = message(&cmd, id.clone());
         if !caps.iter().any(|cap| cap == "answer.revision")
@@ -166,9 +168,34 @@ impl Commands {
         Some(msg)
     }
 
-    /// Whether `answer_id` names one of this client's answers.
-    pub fn answered(&self, answer_id: &str) -> bool {
-        self.answers.iter().any(|a| a == answer_id)
+    /// None records a live request.opened, never a snapshot taken mid-claim.
+    pub fn remember(&mut self, request_id: &str, answer_id: Option<String>) {
+        if self.answers.len() == RECEIPT_HISTORY {
+            self.answers.pop_front();
+        }
+        self.answers.push_back((request_id.to_owned(), answer_id));
+    }
+
+    pub fn confirmed(&mut self, request_id: &str, answer_id: &str) -> AnswerOwner {
+        // A resolution can arrive before the result, even after history eviction.
+        let inflight = self.items.get(answer_id).is_some_and(|item| matches!(
+            &item.cmd, Command::Answer { request_id: r, .. } | Command::AnswerText { request_id: r, .. }
+                if r == request_id
+        ));
+        if inflight {
+            self.finish(answer_id, Outcome::Delivered);
+            return AnswerOwner::ThisInbox;
+        }
+        let mut known = AnswerOwner::Unknown;
+        for (request, answer) in &self.answers {
+            if request == request_id {
+                if answer.as_deref() == Some(answer_id) {
+                    return AnswerOwner::ThisInbox;
+                }
+                known = AnswerOwner::OtherInbox;
+            }
+        }
+        known
     }
 
     pub fn on_result(&mut self, r: &CommandResult, now: Instant, t: &crate::Timing) {
@@ -255,6 +282,7 @@ impl Commands {
         t: &crate::Timing,
     ) -> Vec<ClientMessage> {
         if change == crate::session::EpochChange::New {
+            self.answers.clear();
             self.revoke_all();
             return Vec::new();
         }
@@ -409,6 +437,32 @@ mod tests {
     }
     const C1: [u8; 32] = [1; 32];
     const C2: [u8; 32] = [2; 32];
+
+    #[test]
+    fn receipt_identity_requires_the_same_request_and_epoch() {
+        let mut c = Commands::default();
+        let (tx, mut rx) = oneshot::channel();
+        let now = Instant::now();
+        let id = id_of(&c.begin(answer(), tx, &caps(), C1, now).unwrap());
+        assert_eq!(c.confirmed("different", &id), AnswerOwner::Unknown);
+        assert!(matches!(rx.try_recv(), Err(oneshot::error::TryRecvError::Empty)));
+        assert_eq!(c.confirmed("r", &id), AnswerOwner::ThisInbox);
+        assert_eq!(rx.try_recv().unwrap(), Outcome::Delivered);
+        assert!(c.on_welcome(crate::session::EpochChange::Same, &caps(), now, &t()).is_empty());
+        assert_eq!(c.confirmed("r", &id), AnswerOwner::ThisInbox);
+        c.on_welcome(crate::session::EpochChange::New, &caps(), now, &t());
+        assert_eq!(c.confirmed("r", &id), AnswerOwner::Unknown);
+    }
+
+    #[test]
+    fn receipt_eviction_forgets_ownership() {
+        let mut c = Commands::default();
+        c.remember("r", Some("mine".into()));
+        for i in 0..RECEIPT_HISTORY {
+            c.remember(&i.to_string(), None);
+        }
+        assert_eq!(c.confirmed("r", "mine"), AnswerOwner::Unknown);
+    }
 
     #[test]
     fn a_sent_retry_is_unknown_again_and_never_expires_as_not_ready() {

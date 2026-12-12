@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use crate::{
     backoff::Backoff,
-    commands::{Command, Commands, NotSent, Outcome},
+    commands::{AnswerOwner, Command, Commands, NotSent, Outcome},
     endpoint::{self, Endpoint},
     local,
     session::{Applied, EpochChange, Session},
@@ -65,16 +65,15 @@ pub enum MachineEvent {
     /// An agent started waiting on the user without a request (`waiting_on`).
     Waiting { agent_id: String },
     Resolved {
+        epoch: String,
         request_id: String,
         agent_id: String,
         by: acd_protocol::ResolvedBy,
         option_id: Option<String>,
         reason: Option<acd_protocol::ResolveReason>,
         message: Option<String>,
-        /// Whether the claim the request held was this client's answer.
-        /// `None` when nothing was claimed, or from a daemon that predates
-        /// `answer_id`.
-        mine: Option<bool>,
+        /// Only for a confirmed inbox answer with a named claim.
+        owner: Option<AnswerOwner>,
     },
     Welcomed {
         generation: u64,
@@ -483,8 +482,24 @@ async fn serve(
                         match applied {
                             Applied::Resync(why) => return End::Resync(why),
                             Applied::Changed => { let status = if session.ready() { MachineStatus::Online } else { MachineStatus::Syncing }; state.send_replace(MachineState { instance, status, session: session.clone(), conn_gen: generation }); if let Some(agent_id) = waits { let _ = events.send((instance, MachineEvent::Waiting { agent_id })); } },
-                            Applied::Opened(req) => { state.send_replace(MachineState { instance, status: if session.ready() { MachineStatus::Online } else { MachineStatus::Syncing }, session: session.clone(), conn_gen: generation }); let _ = events.send((instance, MachineEvent::Opened(req))); },
-                            Applied::Resolved { request_id, agent_id, by, option_id, reason, message, answer_id } => { let _ = events.send((instance, MachineEvent::Resolved { request_id, agent_id, by, option_id, reason, message, mine: answer_id.map(|a| commands.answered(&a)) })); },
+                            Applied::Opened(req) => {
+                                commands.remember(&req.id, None);
+                                let status = if session.ready() { MachineStatus::Online } else { MachineStatus::Syncing };
+                                state.send_replace(MachineState { instance, status, session: session.clone(), conn_gen: generation });
+                                let _ = events.send((instance, MachineEvent::Opened(req)));
+                            }
+                            Applied::Resolved { request_id, agent_id, by, option_id, reason, message, answer_id } => {
+                                let status = if session.ready() { MachineStatus::Online } else { MachineStatus::Syncing };
+                                state.send_replace(MachineState { instance, status, session: session.clone(), conn_gen: generation });
+                                let owner = match (by, answer_id) {
+                                    (acd_protocol::ResolvedBy::Inbox, Some(id)) => Some(commands.confirmed(&request_id, &id)),
+                                    _ => None,
+                                };
+                                let _ = events.send((instance, MachineEvent::Resolved {
+                                    epoch: session.cursor().expect("applied event").epoch.clone(),
+                                    request_id, agent_id, by, option_id, reason, message, owner,
+                                }));
+                            }
                             Applied::Ignored => {}
                         }
                         if session.ready() && !became_ready {
