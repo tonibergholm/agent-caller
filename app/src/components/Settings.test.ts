@@ -452,6 +452,55 @@ test("an unavailable Mac says why, and a missing model can be downloaded", async
   expect(api.calls).toContainEqual(["installSpeechAssets"]);
 });
 
+test("the speech download stays busy until a result and allows retry after failure", async () => {
+  const api = fakeApi({ voice: on, status: { ...STATUS_OK, unavailable: "assets_missing" } });
+  api.installSpeechAssets = async () => {
+    api.status = { ...api.status, asset_install: "downloading" };
+  };
+  render(Settings, { api });
+  const download = () => screen.findByRole("button", { name: "Download speech model" });
+  await userEvent.click(await download());
+  await screen.findByText("Downloading the speech model…");
+  expect(screen.queryByRole("button", { name: "Download speech model" })).toBeNull();
+  api.status = { ...api.status, asset_install: "failed" };
+  api.voiceStatusChanged!();
+  await screen.findByText(/speech model could not be installed/);
+  await userEvent.click(await download());
+  await screen.findByText("Downloading the speech model…");
+  api.status = STATUS_OK;
+  api.voiceStatusChanged!();
+  await screen.findByText(/transcribed on this Mac/);
+  expect(screen.queryByText(/could not be installed|Downloading the speech model/)).toBeNull();
+});
+
+test("downloads wait for a working status listener, even after focus returns", async () => {
+  const api = fakeApi({ voice: on, status: { ...STATUS_OK, unavailable: "assets_missing" } });
+  const listen = api.onVoiceStatus;
+  api.onVoiceStatus = async () => { throw new Error("offline"); };
+  render(Settings, { api });
+  const retry = await screen.findByRole("button", { name: "Retry voice status" });
+  window.dispatchEvent(new Event("focus"));
+  expect(screen.queryByRole("button", { name: "Download speech model" })).toBeNull();
+  api.onVoiceStatus = listen;
+  await userEvent.click(retry);
+  await screen.findByRole("button", { name: "Download speech model" });
+  api.status = STATUS_OK;
+  api.voiceStatusChanged!();
+  await screen.findByText(/transcribed on this Mac/);
+});
+
+test("a failed first voice status read can be retried without reopening settings", async () => {
+  const api = fakeApi({ voice: on });
+  api.getVoiceStatus = async () => { throw new Error("offline"); };
+  render(Settings, { api });
+  const retry = await screen.findByRole("button", { name: "Retry voice status" });
+  expect(screen.queryByRole("group", { name: "Permissions" })).toBeNull();
+  api.getVoiceStatus = async () => STATUS_OK;
+  await userEvent.click(retry);
+  await screen.findByRole("group", { name: "Permissions" });
+  expect(screen.queryByText(/Could not refresh voice status/)).toBeNull();
+});
+
 test("the hold key and the voice shortcut are saved, and an empty shortcut turns it off", async () => {
   const api = fakeApi({ voice: on });
   render(Settings, { api });

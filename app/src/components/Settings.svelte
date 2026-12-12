@@ -52,6 +52,7 @@
     }, "Could not ask for notification permission");
   let voice = $state<VoiceSettings>(VOICE_OFF);
   let status = $state<VoiceStatus>({
+    asset_install: "idle",
     unavailable: "checking",
     streams_partials: false,
     locale: null,
@@ -69,6 +70,9 @@
   let voiceLoaded = $state(false);
   /** The first status arrived; until then the placeholder below must not show. */
   let statusLoaded = $state(false);
+  let statusFailed = $state(false);
+  let retryStatus: () => void;
+  let startingDownload = $state(false);
   let statusSeq = 0;
 
   const stateText: Record<PermissionState, string> = {
@@ -105,10 +109,24 @@
         if (seq !== statusSeq) return;
         status = s;
         statusLoaded = true;
+        statusFailed = false;
       },
-      () => {},
+      () => {
+        if (seq === statusSeq) statusFailed = true;
+      },
     );
   };
+
+  const downloadSpeechModel = () =>
+    act(async () => {
+      startingDownload = true;
+      try {
+        await api.installSpeechAssets();
+        await loadStatus();
+      } finally {
+        startingDownload = false;
+      }
+    }, "Could not start the download");
 
   const withStop = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 
@@ -191,12 +209,22 @@
     );
     if (!mobile) {
       // Listen first, then load, so a status change in between is not lost.
-      void api
-        .onVoiceStatus(loadStatus)
-        .then((un) => (closed ? un() : (offStatus = un)))
-        .finally(() => void loadStatus());
-      // A grant made in System Settings shows when this window regains focus.
-      window.addEventListener("focus", loadStatus);
+      retryStatus = async () => {
+        statusFailed = false;
+        if (!offStatus) {
+          try {
+            const un = await api.onVoiceStatus(loadStatus);
+            if (closed) return un();
+            offStatus = un;
+            window.addEventListener("focus", loadStatus);
+          } catch {
+            statusFailed = true;
+            return;
+          }
+        }
+        await loadStatus();
+      };
+      retryStatus();
       void loadNotifications();
       window.addEventListener("focus", loadNotifications);
       void api.onVoiceProbe((r) => (probeReports = [...probeReports, r])).then((un) => (closed ? un() : (offProbe = un)));
@@ -481,12 +509,24 @@
       Voice control
     </label>
 
-    {#if !statusLoaded}
+    {#if statusFailed}
+      <p class="note" role="alert">Could not refresh voice status.</p>
+      <button onclick={() => retryStatus()}>Retry voice status</button>
+    {:else if !statusLoaded}
       <!-- Nothing permission-related until the first status arrives. -->
     {:else if status.unavailable}
       <p class="note" role="status">{unavailableText[status.unavailable]}</p>
       {#if status.unavailable === "assets_missing"}
-        <button onclick={() => act(() => api.installSpeechAssets(), "Could not start the download")}>Download speech model</button>
+        {#if startingDownload || status.asset_install === "downloading"}
+          <p class="note" role="status">Downloading the speech model…</p>
+        {:else}
+          {#if status.asset_install === "failed"}
+            <p class="note" role="alert">The speech model could not be installed. Try downloading it again.</p>
+          {:else if status.asset_install === "unknown"}
+            <p class="note" role="alert">Could not confirm the speech model installation.</p>
+          {/if}
+          <button onclick={downloadSpeechModel}>Download speech model</button>
+        {/if}
       {/if}
     {:else if status.locale}
       <p class="note">Speech: {status.locale}, transcribed on this Mac{status.streams_partials ? ", with live text" : ""}.</p>

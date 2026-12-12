@@ -369,9 +369,9 @@ Step 2 (from the final review):
   available".
 - **Pump stalls.** `dispatch` runs `trigger::refresh` and the tap restart (up
   to about 3 s) inline, so the event pump can stall behind a permission answer.
-- **Settings.** Download-speech-model gives no progress and does not report a
-  failed install (the `ok` of `VB_EV_ASSETS` is dropped in `dispatch`); the
-  first rejected status read hides the permission section.
+- **Settings (implemented, live check pending).** Settings shows download
+  progress and installation failures. Retry restores the status listener
+  or repeats a failed status read.
 - **Press cancels a countdown, then listening fails.** `Executor::listen_failed`
   clears `trigger_cancelled`, so the HUD shows only the microphone or speech
   error, not that the countdown was cancelled (nothing was sent).
@@ -380,9 +380,8 @@ Step 2 (from the final review):
   Confirm is carried inside `Listening` (`over`), the frontend does not
   acknowledge it, and the display watcher invalidates it; the spoken answer is
   then routed as a new command. Fails closed.
-- **Stale voice shortcut.** If unregistering the previous voice shortcut
-  fails, `hotkey::apply_voice` has already replaced `VOICE_SHORTCUT`, so the
-  old chord is routed as the inbox hotkey until restart.
+- **Stale voice shortcut (implemented, live check pending).** Only the
+  current shortcuts trigger actions. Presses during registration are ignored.
 - **Dropped audio chunk** now ends the session as "microphone unavailable" (no
   test: needs the live engine); a dedicated refusal text would be clearer.
 - **Plan deviations approved at merge (2026-10-12):** no Space as a hold key
@@ -592,8 +591,6 @@ before 1.0.
 
 **Fix before 1.0** (daily use, or wrong output a user would see):
 
-- Voice: Download-speech-model gives no progress and does not report a failed
-  install; stale voice shortcut after a failed unregister.
 - The clipboard clear after pairing (0.8.1), the iOS Keychain class
   replacement, a release build on a device and the Online state right after a
   relaunch: live checks on a device, in the signed-release step.
@@ -605,6 +602,9 @@ expires the countdown explicitly and waits for the answer. The remaining
 under timeouts.
 
 **Verify on the 1.0 acceptance run** (implemented, not yet seen live):
+
+- Voice settings during a speech model download, failure and retry, and
+  the old voice chord after a failed unregister.
 
 - Notification delivery on a bundled build, the Codex title fallback,
   `project.removed` payloads, rotating `Tip:` lines, Codex free text for
