@@ -124,17 +124,18 @@ on PRs and live provider cases for release candidates.
 
 ### 4. Freeze the public surface and make contributions practical
 
-- Follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Name
-  supported CLI flags, config, pairing format and [acd/1](../../../crates/acd-protocol/PROTOCOL.md).
-  Keep the producer API explicitly experimental until its lifecycle is documented.
+- The [proposed compatibility policy](../../compatibility.md) names the CLI
+  flags, config, pairing format and [acd/1](../../../crates/acd-protocol/PROTOCOL.md).
+  Confirm that scope before tagging 1.0. The producer API remains experimental.
 - Repeat the mixed-version checks on candidate artifacts and include
   follow-ups and remote clients. Keep the [upgrade boundary](../../support.md)
   explicit. The [schema](../../../crates/acd-protocol/schema/client.schema.json)
   can parse an omitted revision while the modern daemon rejects that
   answer. Test capability rules alongside schema examples. Show an upgrade
   hint instead of offering a known-incompatible action. Never weaken request binding.
-- Group related Tauri updates and run the actual CLI
-  version check in CI. Keep native packaging as the final check.
+- [Tauri checks](../../release.md#updating-tauri) landed in #162, including
+  the final native packaging check. Verify the first scheduled Dependabot
+  group includes both shells and unrelated updates when available.
 
 ### 5. Ship a candidate and decide
 

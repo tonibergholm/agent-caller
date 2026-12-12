@@ -26,3 +26,5 @@ incompatible peer.
 The [source table](../README.md#what-it-does) describes which actions
 each integration can perform. The [1.0 proposal](superpowers/plans/2026-12-12-open-source-1.0.md)
 sets out qualification work for a future release.
+The [proposed compatibility policy](compatibility.md) lists the commands,
+configuration and pairing format that would be supported from 1.0.
