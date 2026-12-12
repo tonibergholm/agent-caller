@@ -37,6 +37,25 @@ test("1 on the selected answerable card calls pick with its request id", async (
   expect(api.calls).toEqual([["pick", "m/a", c.agent.pending!.id, "allow", 1]]);
 });
 
+test("identical prompts keep the selected worktree and undo target across reorder", async () => {
+  const api = fakeApi();
+  const local = card({ key: "local/a", machine_name: "Mac", answerable: true, selectable_options: ["allow"] });
+  const remote = card({ key: "box/a", machine_name: "Linux", answerable: true, selectable_options: ["allow"] });
+  local.agent.cwd = "/work/one/app";
+  remote.agent.cwd = "/work/two/app";
+  remote.agent.machine_id = "machine-2";
+  const { container, rerender } = render(Panel, { view: view({ cards: [local, remote] }), api });
+  await userEvent.keyboard("j");
+  await rerender({ view: view({ cards: [remote, local] }), api });
+  expect(container.querySelector(".card.selected .path")?.textContent).toContain("/work/two/app");
+  await userEvent.keyboard("1");
+  const action = { id: "undo-box", card_key: remote.key, label: "Yes", detail: null, fires_at_ms: Date.now() + 2000 };
+  await rerender({ view: view({ cards: [local, { ...remote, action }], actions: [action] }), api });
+  expect(container.querySelector(".card.selected .machine")?.textContent).toBe("Linux");
+  await userEvent.click(container.querySelector(".card.selected button.undo")!);
+  expect(api.calls).toEqual([["pick", "box/a", "req-a", "allow", 1], ["cancel", "undo-box"]]);
+});
+
 function atRevision(rev: number) {
   const c = card({ key: "m/a", answerable: true, selectable_options: ["allow", "deny"] });
   c.agent.pending = { ...c.agent.pending!, revision: rev };
