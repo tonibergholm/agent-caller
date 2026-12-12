@@ -86,15 +86,15 @@ impl ServerCertVerifier for PinVerifier {
 }
 
 fn client_config(pin: &str) -> Arc<rustls::ClientConfig> {
+    #[allow(deprecated, reason = "Keep the workspace ring provider until a post-quantum migration is tested")]
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
     Arc::new(
-        rustls::ClientConfig::builder_with_provider(Arc::new(
-            rustls::crypto::ring::default_provider(),
-        ))
-        .with_protocol_versions(&[&rustls::version::TLS13])
-        .unwrap()
-        .dangerous()
-        .with_custom_certificate_verifier(Arc::new(PinVerifier(pin.to_string())))
-        .with_no_client_auth(),
+        rustls::ClientConfig::builder_with_provider(provider)
+            .with_protocol_versions(&[&rustls::version::TLS13])
+            .unwrap()
+            .dangerous()
+            .with_custom_certificate_verifier(Arc::new(PinVerifier(pin.to_string())))
+            .with_no_client_auth(),
     )
 }
 

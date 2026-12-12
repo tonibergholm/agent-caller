@@ -175,6 +175,7 @@ pub fn server_config(files: &KeyFiles) -> Result<Arc<ServerConfig>, TlsError> {
         .map_err(|e| TlsError::Pem(e.to_string()))?;
     let cert = CertificateDer::from_pem_slice(files.cert_pem.as_bytes())
         .map_err(|e| TlsError::Pem(e.to_string()))?;
+    #[allow(deprecated, reason = "Keep the workspace ring provider until a post-quantum migration is tested")]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let config = ServerConfig::builder_with_provider(provider)
         .with_protocol_versions(&[&rustls::version::TLS13])
@@ -675,13 +676,16 @@ mod io_tests {
     async fn kill_latch_keeps_reads_at_eof_and_rejects_writes_and_flushes() {
         let files = generate("kill-latch");
         let config = server_config(&files).unwrap();
+        let provider = config.crypto_provider().clone();
         let tcp = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = tcp.local_addr().unwrap();
         let accept = tokio::spawn(async move {
             let (stream, _) = tcp.accept().await.unwrap();
             TlsAcceptor::from(config).accept(stream).await.unwrap()
         });
-        let client_config = rustls::ClientConfig::builder()
+        let client_config = rustls::ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .unwrap()
             .dangerous()
             .with_custom_certificate_verifier(Arc::new(AcceptAnyCert))
             .with_no_client_auth();

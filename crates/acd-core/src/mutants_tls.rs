@@ -39,13 +39,16 @@ async fn pair(
     deadline: Instant,
 ) -> (TlsIo, tokio_rustls::client::TlsStream<TcpStream>) {
     let config = server_config(&generate("mutants")).unwrap();
+    let provider = config.crypto_provider().clone();
     let tcp = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = tcp.local_addr().unwrap();
     let accept = tokio::spawn(async move {
         let (stream, _) = tcp.accept().await.unwrap();
         TlsAcceptor::from(config).accept(stream).await.unwrap()
     });
-    let client_config = rustls::ClientConfig::builder()
+    let client_config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .unwrap()
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(AcceptAnyCert))
         .with_no_client_auth();

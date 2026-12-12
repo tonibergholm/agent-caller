@@ -323,6 +323,7 @@ fn pki() -> Pki {
 /// A TLS front for the relay: terminates TLS and copies bytes to it, as the
 /// reverse proxy of the supported deployment does. Returns its address.
 async fn tls_front(pki: Pki, to: SocketAddr) -> SocketAddr {
+    #[allow(deprecated, reason = "Keep the workspace ring provider until a post-quantum migration is tested")]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let cfg = rustls::ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()

@@ -56,6 +56,7 @@ impl ServerCertVerifier for PinVerifier {
 }
 
 pub fn client_config(pin: &str) -> Arc<rustls::ClientConfig> {
+    #[allow(deprecated, reason = "Keep the workspace ring provider until a post-quantum migration is tested")]
     let provider: Arc<CryptoProvider> = Arc::new(rustls::crypto::ring::default_provider());
     let algs = provider.signature_verification_algorithms;
     let cfg = rustls::ClientConfig::builder_with_provider(provider)
