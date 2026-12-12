@@ -207,6 +207,44 @@ We removed the temporary unit and test directory. The regular
 `acd.service` stayed inactive. This run did not exercise persistent
 installation, logout, linger or reboot.
 
+### Retry after an unavailable keyring
+
+On 12 December 2026 a Linux inbox restarted without access to its private
+D-Bus socket. The paired daemon stayed up. The test ran as a non-root
+user in an offline Debian 12.15 x86-64 container on Linux 7.0.0-1021-gcp
+with GNOME Keyring 42.1-1+b2 and dbus-daemon 1.14.10-1~deb12u2.
+
+| Development binary | Source | SHA-256 |
+|---|---|---|
+| acd-inbox | 75c4b6f7ca5286272fc86413faa1220ddde4232f | `140bc8038192b925f103d6f1c084c3d31fa5b80005771a867fc9f772c67c7908` |
+| acd | tree 461d3c175cd937a70baa3f0d27b3a0b1215209d7 | `7f5928c0972889d29cf3a1c5f4f0f7068d5310ab3e361ce018f514229b97ae4d` |
+
+With the paired entry unreadable, `acd-inbox status` advised checking
+the keyring and retrying. The local demo received Green and confirmed
+its acknowledgement. After restoring access to the same unlocked keyring,
+the panel's `retry_machine` command brought the original paired machine
+online. Status reported `keyring: ok` and the paired demo received Green
+and confirmed its acknowledgement. No second pairing was needed.
+
+The test drove the inbox service over its Unix socket. It used loopback
+TLS and did not exercise the graphical panel or an interactive unlock.
+
+### Hook behavior when the daemon stops
+
+On 12 December 2026 the release-profile daemon from combined tree
+`a340ff5ee01a9aa81c1398dcd5cc457e805f00a5` (SHA-256
+`fec68e1c9db2f4a14e89a43fa8542dbb283bf546a88bce456d85c9841aa2ef3c`)
+installed Claude and Codex hooks in a fresh Debian 12 x86-64 container.
+The test ran as a non-root user without external networking. It invoked
+each installed PermissionRequest command with a synthetic Bash fixture
+before daemon startup, after SIGTERM and after SIGKILL. All six commands
+exited successfully with zero bytes on stdout.
+
+In two further cases the Claude shim was still running and redacted
+status reported one open, answerable request. Both SIGTERM and SIGKILL
+released it with exit code zero and empty stdout. No shim returned a
+decision. A live provider still needs to demonstrate the terminal dialog.
+
 ## Published v0.10.0 baseline
 
 On 12 December 2026 the four CLI archives and the Mac disk image matched
