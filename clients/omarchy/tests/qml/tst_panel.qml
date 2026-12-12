@@ -133,6 +133,43 @@ TestCase {
         compare(t.panel.cardItemFor(c.key), null);
     }
 
+    function test_enter_confirms_only_the_armed_card_after_reorder() {
+        const a = card("m1/a", "npm test");
+        const b = card("m2/a", "npm test");
+        b.machine_key = "m2";
+        b.machine_name = "Remote";
+        b.agent.pending.id = a.agent.pending.id;
+        b.agent.pending.revision = 7;
+        for (const c of [a, b]) c.agent.pending.options[0].confirm = true;
+        const t = make([a, b], 700);
+        const keys = t.panel.catcher;
+        keys.forceActiveFocus();
+        keys.moveRequested(0, 1);
+        keys.moveRequested(0, 1);
+        keys.textKey("1", 0);
+        verify(t.panel.keyState.armed);
+        t.svc.view = view([b, a]);
+        compare(t.panel.visibleCards[0].key, b.key);
+        tryVerify(() => t.panel.cardFits(b.key));
+        keyClick(Qt.Key_Space);
+        keyClick(Qt.Key_Return, Qt.ControlModifier);
+        compare(t.svc.sentOf("pick").length, 0);
+        keyClick(Qt.Key_Return);
+        compare(t.svc.sentOf("pick").length, 1);
+        compare(t.svc.sentOf("pick")[0].fields, { card: b.key, request: b.agent.pending.id, revision: 7, option: "allow" });
+        keys.textKey("1", 0);
+        verify(t.panel.keyState.armed);
+        const changed = JSON.parse(JSON.stringify(b));
+        changed.agent.pending.revision++;
+        t.svc.view = view([a, changed]);
+        keyClick(Qt.Key_Enter, Qt.KeypadModifier);
+        compare(t.svc.sentOf("pick").length, 1);
+        keys.textKey("1", 0);
+        keyClick(Qt.Key_Enter, Qt.KeypadModifier);
+        compare(t.svc.sentOf("pick").length, 2);
+        compare(t.svc.sentOf("pick")[1].fields.revision, 8);
+    }
+
     function test_worktree_paths_are_visible_on_identical_prompts() {
         const a = card("m1/a", "npm test");
         const b = card("m1/b", "npm test");

@@ -523,11 +523,22 @@ Item {
         }
     }
 
+    // The shell consumes Return before textKey and shares activation with Space.
+    Item {
+        id: confirmKeys
+        Keys.onPressed: event => {
+            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                    && (event.modifiers & ~Qt.KeypadModifier) === 0 && !event.isAutoRepeat)
+                panel.keyEvent(event, null, false, null);
+        }
+    }
+
     Ui.PanelKeyCatcher {
         id: keyCatcher
         anchors.fill: parent
         // Typing in a field is never a shortcut.
         blocked: panel.focusedField !== null || panel.focusId !== ""
+        Keys.forwardTo: blocked ? [] : [confirmKeys]
         onCloseRequested: panel.catcherKey(Qt.Key_Escape, "", 0)
         onMoveRequested: function(dx, dy) {
             if (dy !== 0) panel.catcherKey(dy > 0 ? Qt.Key_Down : Qt.Key_Up, "", 0);
