@@ -38,6 +38,23 @@ Notes on the choices:
 - The Intel `acd` is cross-compiled on the Apple silicon runner. It has no
   Swift code.
 
+## Updating Tauri
+
+The Mac and iOS shells share the JavaScript API in `app/`. Update the
+API and both Rust `tauri` pins together, including the Mac test dependency.
+Their major and minor versions must agree. Keep the two npm CLI pins
+identical. Refresh the affected npm and Cargo locks.
+
+Dependabot groups all npm and Cargo updates for these two shells into
+one weekly PR. Review the other dependencies in that PR too. Restricting
+the group to Tauri packages would skip routine updates for the rest.
+
+Run `python3 scripts/check-tauri.py` from the root with Python 3.11+.
+This catches drift before compilation in the portability job. The Mac
+job still runs the CLI's own version check during `tauri build` at the
+end of `npm run verify`. A successful Mac bundle does not qualify iOS.
+Follow the [iOS build guide](../apps/ios/README.md) separately.
+
 ## Cutting a release
 
 1. Merge the release changes to `main`, with CI green.

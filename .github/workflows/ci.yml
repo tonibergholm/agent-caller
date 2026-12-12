@@ -62,6 +62,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check shared Tauri versions before compilation
+        run: python3 scripts/check-tauri.py
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable (branch head at pin time)
         with:
           toolchain: stable
@@ -143,4 +145,5 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
+      # The final tauri build runs the CLI's own mismatch check and bundles the app.
       - run: npm run verify
