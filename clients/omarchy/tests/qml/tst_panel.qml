@@ -277,6 +277,68 @@ TestCase {
         verify(t.panel.cardFits("m1/a"));
     }
 
+    function test_resize_and_revision() {
+        const c = card("m1/a", Array(10).fill("npm test").join("\n"));
+        const t = make([c], 650);
+        const p = t.panel;
+        p.catcher.textKey("j", 0);
+        tryVerify(() => p.cardFits(c.key));
+        p.catcher.textKey("1", 0);
+        compare(t.svc.sentOf("pick").length, 1);
+        p.height = 180;
+        tryVerify(() => p.cardTooTall(p.cardItemFor(c.key)));
+        const next = card(c.key, "one\ntwo\nthree");
+        next.agent.pending.revision = 2;
+        t.svc.view = view([next]);
+        tryVerify(() => p.cardItemFor(c.key).card.agent.pending.revision === 2 && !p.cardFits(c.key));
+        p.catcher.textKey("1", 0);
+        compare(t.svc.sentOf("pick").length, 1);
+        p.height = 650;
+        tryVerify(() => p.cardFits(c.key));
+        p.catcher.textKey("1", 0);
+        compare(t.svc.sentOf("pick").length, 2);
+        compare(t.svc.sentOf("pick")[1].fields.revision, 2);
+    }
+
+    function test_notification_reveals_last_card() {
+        const t = make([card("m1/a", "one"),card("m1/b", "two"),card("m1/c", "three")], 300);
+        const p = t.panel;
+        const flick = flickOf(p);
+        tryVerify(() => flick.contentHeight > flick.height);
+        verify(!p.cardFits("m1/c"));
+        t.host.pendingCard = "m1/c";
+        compare(p.keyState.selected, "m1/c");
+        tryVerify(() => p.cardFits("m1/c"));
+        compare(t.host.pendingCard, "");
+    }
+
+    function test_oversize_typed_answer() {
+        const c = card("m1/text", longDetail());
+        c.agent.pending.kind = "question";
+        c.agent.pending.free_text = true;
+        c.agent.pending.options = [];
+        c.selectable_options = [];
+        c.answerable = false;
+        c.free_text_answerable = true;
+        const t = make([c], 220);
+        const p = t.panel;
+        p.catcher.textKey("j", 0);
+        p.catcher.textKey("t", 0);
+        const item = p.cardItemFor(c.key);
+        tryVerify(() => p.cardTooTall(item));
+        verify(descendants(item).some(o => o.text === Model.TOO_LONG_NOTE && o.visible));
+        const field = descendants(item).find(o => o.placeholderText === "Answer");
+        field.forceActiveFocus();
+        field.text = "Green";
+        keyClick(Qt.Key_Return);
+        compare(p.message, Model.HIDDEN_NOTICE);
+        compare(t.svc.sentOf("answer_text").length, 0);
+        const flick = flickOf(p);
+        verify(flick.contentHeight > flick.height);
+        flick.contentY = flick.contentHeight - flick.height;
+        verify(flick.contentY > 0);
+    }
+
     // (d) No label inside a card limits its lines: the permission detail is shown whole.
     function test_no_label_in_a_card_inherits_maximum_line_count() {
         const t = make([card("m1/a", longDetail())], 600);
