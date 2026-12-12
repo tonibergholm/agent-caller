@@ -215,10 +215,12 @@
     <div class="waiting"><span class="waiting-label">Waiting on you</span> {waitingOn}</div>
     {#if card.live}
       <div class="readonly">
-        {#if card.agent.source === "t3"}
-          {canOpen ? "Continue in T3" : "Find this thread in T3 by its title."}
-        {:else}
+        {#if card.agent.source !== "t3"}
           {readonlyLabel}
+        {:else if canOpen}
+          Continue in T3
+        {:else}
+          {heading.trim() ? "Find this thread in T3 by its title." : "Find the task waiting for you in T3."}
         {/if}
       </div>
     {/if}

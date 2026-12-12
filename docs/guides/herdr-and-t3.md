@@ -43,8 +43,9 @@ name on the card identifies the daemon. T3 can run on another host.
 
 When a background task needs you to sign in or take another action,
 the card shows **Waiting on you** and the reason. It says **Continue in T3**
-when the button is available. Otherwise, it tells you to find the thread
-by title. Check the worktree if titles match. The Mac app sends a
+when the button is available. Otherwise, look for the thread by title.
+If the title is missing or matches several threads, compare the waiting
+task and any worktree path shown on the card. The Mac app sends a
 notification. A wait alone offers no reply. An ordinary background task
 stays in Working.
 

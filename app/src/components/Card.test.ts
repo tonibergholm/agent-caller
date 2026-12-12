@@ -542,6 +542,10 @@ test("a T3 input wait directs the user to T3 without assuming the daemon hosts i
   expect(screen.getByText("Find this thread in T3 by its title.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /reply|open in t3/i })).toBeNull();
   expect(container.querySelectorAll("button.option").length).toBe(0);
+  cleanup();
+  c.agent = { ...c.agent, title: "" };
+  render(Card, props(c));
+  expect(screen.getByText("Find the task waiting for you in T3.")).toBeTruthy();
   // Without the field (older daemons) the card reads as before.
   cleanup();
   c.agent = { ...c.agent, waiting_on: undefined };
