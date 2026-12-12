@@ -64,6 +64,20 @@ test("only JSON objects with a string type are messages", () => {
   for (const bad of ["nope", "[]", "null", '{"type":7}', "{}"]) assert.equal(M.parseMessage(bad), null, bad);
 });
 
+test("machine notes follow the filter and replace stale notes with recovery steps", () => {
+  const v = view([]);
+  const m = v.machines[0];
+  m.source_notes = ["T3: degraded"];
+  assert.deepEqual(M.machineNotes(v, ""), ["Box: T3: degraded"]);
+  assert.deepEqual(M.machineNotes(v, "other"), []);
+  m.status.kind = "incompatible";
+  assert.match(M.machineNotes(v, "m1")[0], /^Box: Update the inbox and daemon/);
+  m.status.kind = "offline";
+  assert.match(M.machineNotes(v, "")[0], /Retry in Settings/);
+  m.duplicate_of = "other";
+  assert.deepEqual(M.machineNotes(v, ""), []);
+});
+
 test("sections follow the Mac panel and a machine filter keeps countdowns", () => {
   const cards = [card("m1/a"), card("m2/b", "working"), card("m1/c", "done"), card("m2/d", "idle"),
     card("m2/e", "request", { action: { id: "x", card_key: "m2/e", label: "Yes", detail: null, fires_at_ms: 0 } })];
