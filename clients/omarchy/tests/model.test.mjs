@@ -108,6 +108,8 @@ test("a locked keyring is not shown as not paired", () => {
   assert.equal(M.keyringLocked(settings), true);
   settings.machines[0].secret = "missing";
   assert.equal(M.machineChips(v, settings)[0].status, "not_paired");
+  settings.machines[0].secret = "unreadable";
+  assert.equal(M.machineChips(v, settings)[0].label, "Check keyring");
   settings.machines[0].secret = "unknown";
   assert.equal(M.machineChips(v, settings)[0].label, "Keyring state unknown. Retry");
   settings.machines[0].secret = "ok";

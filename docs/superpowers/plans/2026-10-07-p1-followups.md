@@ -310,10 +310,9 @@ right after a relaunch.
   malformed input. Older plugins show their generic error for the new
   code. Older services still return `bad_pairing` in both cases. This is
   additive on the local inbox socket and leaves `acd/1` unchanged.
-- **Unavailable keyring reads as damaged.** With no Secret Service running at
-  prefill, `Cached::Unavailable` maps to `Unreadable`: the chip says "Pair
-  again", `acd-inbox status` says the secret is damaged, and re-pairing fails.
-  The spec does not define this state.
+- **Unavailable keyring and damaged entry share a status.** Both report
+  `Unreadable`. The panel and `acd-inbox status` now advise checking the
+  keyring first. Retry reads the entry again before reconnecting.
 - **Unknown write leaves an orphan.** If the write of a new machine's secret
   ends `Unknown`, the keyring item may stay under a UUID no machine uses.
 - **Show idle (fixed).** The shared client saves the choice with the other

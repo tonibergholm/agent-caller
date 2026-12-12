@@ -158,7 +158,7 @@ const CHIP_TEXT = {
   error: "Error",
   locked: "Keyring locked",
   not_paired: "Not paired",
-  unreadable: "Pair again",
+  unreadable: "Check keyring",
   unknown: "Keyring state unknown. Retry",
 };
 

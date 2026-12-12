@@ -143,6 +143,7 @@ addresses unavailable` and listens on loopback only.
 | Agent inbox unreachable (bar icon) | `acd-inbox status`. |
 | The inbox service is not running. Start it with: systemctl --user start acd-inbox | Run it. |
 | The inbox service did not understand that. Update the plugin or the service. | Run `acd-inbox install` again, then `omarchy-restart-shell`. |
+| Check keyring | Make sure Secret Service is running and the keyring is unlocked. Press **Retry** for the machine in Settings. If the keyring works but this entry remains unreadable, pair the machine again. |
 | The keyring is locked. Unlock it and try again. / The keyring could not be used. / The keyring is not responding. Press Retry on the machine once it answers. / Keyring state unknown. Retry | Unlock the Secret Service keyring (press **Unlock keyring**), then **Retry**. |
 | This machine is not paired. Paste its pairing line. | Add the line in settings. |
 | Answer this one in the terminal. / Too long to show here. Answer it in the terminal. / Scroll the whole card into view to answer it, or answer in the terminal. | Read-only or partly hidden card. |
