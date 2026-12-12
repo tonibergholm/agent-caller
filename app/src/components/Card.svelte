@@ -59,6 +59,7 @@
   // Needs you with nothing to answer here (T3 background work waiting on the
   // user): the source says why, and the user acts there.
   const waitingOn = $derived(pending ? null : (card.agent.waiting_on ?? null));
+  const canOpen = $derived(canOpenSource(card));
   // The producer is already in the source label, so the heading says what is asked.
   const heading = $derived(external && pending ? pending.title : card.agent.title);
   const place = $derived(card.agent.project ?? card.agent.cwd?.split("/").filter(Boolean).at(-1) ?? null);
@@ -212,16 +213,24 @@
     {/if}
   {:else if waitingOn !== null}
     <div class="waiting"><span class="waiting-label">Waiting on you</span> {waitingOn}</div>
-    {#if card.live}<div class="readonly">{card.agent.source === "t3" ? "Continue in T3" : readonlyLabel}</div>{/if}
+    {#if card.live}
+      <div class="readonly">
+        {#if card.agent.source === "t3"}
+          {canOpen ? "Continue in T3" : "Find this thread in T3 by its title."}
+        {:else}
+          {readonlyLabel}
+        {/if}
+      </div>
+    {/if}
   {:else if card.live && !card.busy && !external}
     <!-- A needs-you card whose request is gone: the terminal is still where to answer.
          An external card kept for its resolution notice has nowhere to answer. -->
     <div class="readonly">{readonlyLabel}</div>
   {/if}
 
-  {#if card.live && (card.can_reply || card.can_mark_seen || canOpenSource(card))}
+  {#if card.live && (card.can_reply || card.can_mark_seen || canOpen)}
     <div class="more-actions">
-      {#if canOpenSource(card)}<button class="ghost" onclick={onopen}><kbd>O</kbd> Open in T3</button>{/if}
+      {#if canOpen}<button class="ghost" onclick={onopen}><kbd>O</kbd> Open in T3</button>{/if}
       {#if card.can_reply}<button class="ghost" onclick={onreply}><kbd>R</kbd> Reply</button>{/if}
       {#if card.can_mark_seen}<button class="ghost" onclick={onmarkseen}><kbd>E</kbd> Mark seen</button>{/if}
     </div>
