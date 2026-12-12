@@ -123,6 +123,68 @@ It combined `fa07ec96` with #161 `aa543598`, #176 `b165967a`,
    revision. The Omarchy demo received Green, its daemon accepted the
    acknowledgement and the VM inbox showed “Answer confirmed”.
 
+### Two inboxes answering the same request
+
+With the same binaries, one inbox on each host selected the same Omarchy
+demo request and revision. Both countdowns started. Each run produced one
+acknowledged choice and both inboxes stopped offering the request.
+
+| Scheduled picks | Demo acknowledged | Omarchy inbox | VM inbox |
+|---|---|---|---|
+| Same target time | Blue once | Answer confirmed | Answered from another inbox |
+| VM 300 ms earlier | Green once | Answered from another inbox | Answer confirmed |
+
+## Restart before acknowledgement
+
+The next runs used development tree `461d3c175cd937a70baa3f0d27b3a0b1215209d7`.
+It combined `fa07ec96` with #161 `68c2947f`, #176 `b165967a`, #181 `67480bae`,
+#182 `dfb36af1`, #183 `f57c6afc`, #184 `e1de7884`, #185 `379cf761`,
+#186 `50f301a8`, #187 `b3b89972` and #188 `840731f7`. The temporary index
+dropped both completed tasks in the overlapping October triage edits.
+
+| Linux x86-64 build | acd SHA-256 | acd-inbox SHA-256 |
+|---|---|---|
+| Development | `7f5928c0972889d29cf3a1c5f4f0f7068d5310ab3e361ce018f514229b97ae4d` | `238aec786451da3786b791f56a7d58c2d5839a97ba09778b25a8f3aa2adb2f39` |
+| Release profile | `fec68e1c9db2f4a14e89a43fa8542dbb283bf546a88bce456d85c9841aa2ef3c` | `af5989a3f017330b74f4c8a0283c0848c577f572efd8f63889947e00fb96cd75` |
+
+Using the development binaries on both hosts, a controlled producer on
+Omarchy received Green from the VM. We stopped the daemon abruptly before
+the producer acknowledged Green. Neither inbox confirmed it. After restart
+the request returned without a countdown. A four-second producer poll
+received no replay. A fresh local Blue was acknowledged. Omarchy showed
+“Answer confirmed” and the VM showed “Answered. Inbox unknown.”
+
+In a second run we suspended the VM inbox process while it was answering
+and resumed it after local Blue was confirmed in the new daemon session.
+The VM showed a read-only Done card without a notice or countdown.
+A six-second producer poll received no duplicate.
+
+## Linux packaging rehearsal
+
+The release workflow's locked build and packaging commands with Rust
+1.100.1 produced a local archive with SHA-256
+`c5f4450a01e836b4ea6eff85232d951924cc412b32711badac4006e49fe430a1`.
+It still reported 0.10.0. In a disposable Debian container the installer
+checked checksums for published v0.10.0, the release-profile upgrade and
+rollback. Each stage reused the keyring and configuration, cancelled
+remote Blue and acknowledged local Blue and remote Green over loopback.
+Rollback restored both original hashes. The container lacked `gh`, so
+the installer skipped provenance checks. The local archive was unpublished.
+
+## Published v0.10.0 baseline
+
+On 12 December 2026 the four CLI archives and the Mac disk image matched
+SHA256SUMS. GitHub CLI 2.107.0 verified all five artifacts and SHA256SUMS
+against their GitHub attestation bundles, the release workflow, tag
+`refs/tags/v0.10.0` and commit `5260263616334639a0b9ce8e9f1689ac6ee63689`.
+All six verified certificates named the exact workflow at that tag.
+
+[Release run 48858144735](https://github.com/tonibergholm/agent-caller/actions/runs/48858144735)
+used ad-hoc signing for both Mac CLI builds and skipped notarization.
+The app passed strict code signature verification in the mounted image.
+Its log reported `Signature=adhoc` and no team identifier. The published
+baseline therefore leaves the Developer ID and notarization checks open.
+
 ## Still open
 
 The cross-host run covered the service and demo producer. Repeat with
