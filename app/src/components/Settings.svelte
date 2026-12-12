@@ -311,7 +311,7 @@
   /** Moves focus to Cancel, so a second Enter or Space cancels too. */
   const focusNow = (node: HTMLElement) => node.focus();
   /** Each machine's Remove button, so Cancel can hand focus back to it. */
-  const removeButtons: Record<string, HTMLButtonElement | undefined> = {};
+  const removeButtons = $state<Record<string, HTMLButtonElement | undefined>>({});
 
   const remove = (m: MachineEntryView) => {
     if (confirming !== m.key) {

@@ -1,7 +1,7 @@
 # shellcheck shell=sh
 # Shared helpers for the release script tests. Sourced by test_*.sh files.
-# Needs only sh, awk, tar, sed and python3. Each test runs in its own subshell
-# with a fresh WORK directory, which is removed afterwards.
+# The installer tests use jq and the Tauri tests use Python 3.11+ (tomllib).
+# Each test runs in a subshell with a fresh WORK directory, removed afterwards.
 
 # ROOT is read by the test files that source this library.
 # shellcheck disable=SC2034
