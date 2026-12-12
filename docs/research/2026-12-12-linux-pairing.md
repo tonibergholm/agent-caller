@@ -39,6 +39,25 @@ had an unrelated `Stop` command. After hook installation, the installed
 and wrote nothing to stdout. Uninstall restored the original JSON content
 for both tools. No real agent dialog was present.
 
+## Upgrading Claude hooks from v0.9.0
+
+In another disposable Linux home, the v0.9.0 build at `0d7f85a2`
+(`acd` SHA-256 `8c0028b97c59135242faaa7d89c8a1bfd841f91faa92973ac163cfa3bf1383e8`)
+ran `acd init` and `acd hooks install claude` alongside an unrelated
+`Stop` command. It wrote seven HTTP hooks. With the same home and
+configuration, the 5c1ed9da build above passed these checks.
+
+1. `acd hooks status` recommended reinstalling. The reinstall replaced
+   the HTTP entries with seven commands, removed the `X-Acd-Token` header
+   and left the settings file at mode 0600. The warning cleared.
+2. The installer recommended `acd token rotate hook --revoke`. That
+   command succeeded. Reinstalling again produced no duplicate commands
+   or repeat rotation advice.
+3. `acd hooks uninstall claude` restored the original JSON content.
+
+This checked the [migration procedure](../guides/hooks-claude-code-and-codex.md#upgrading-from-the-http-hooks)
+without a running Claude session or daemon.
+
 ## Published downloads, upgrade and rollback
 
 In a separate run on the same platform, both Linux archives from
