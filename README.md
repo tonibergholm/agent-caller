@@ -122,7 +122,7 @@ trusted machine. See spec §9, "Hook endpoint trust", for details.
 
 ## Requirements
 
-- Rust 1.90 or newer.
+- Rust 1.90 or newer for the daemon. The macOS and iOS apps require Rust 1.92 or newer.
 - macOS or Linux for the daemon. Service install uses launchd on macOS and
   a systemd user unit on Linux.
 - macOS 13 or newer and Node.js 24.15 or newer for the app. CI builds

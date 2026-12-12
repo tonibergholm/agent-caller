@@ -26,7 +26,7 @@ platform-independent commands) and `app/` (the Svelte UI, built into `app/dist`)
 ## Prerequisites
 
 - Xcode with an iOS simulator runtime (Xcode > Settings > Platforms).
-- Rust from rustup, with the iOS targets:
+- Rust 1.92 or newer from rustup, with the iOS targets:
   `rustup target add aarch64-apple-ios-sim` for the simulator, and
   `rustup target add aarch64-apple-ios` for a device.
 - Node 24 and npm.

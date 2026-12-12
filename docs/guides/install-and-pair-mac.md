@@ -3,7 +3,7 @@
 You end up with the `acd` daemon running at login, the Agent Caller menu bar
 app showing its requests, and (optionally) a remote machine paired.
 
-You need macOS 13 or newer, Rust 1.90 or newer, Node.js 24.15 or newer and
+You need macOS 13 or newer, Rust 1.92 or newer, Node.js 24.15 or newer and
 [`just`](https://github.com/casey/just). Voice needs macOS 26.
 
 ## 1. Install the daemon
