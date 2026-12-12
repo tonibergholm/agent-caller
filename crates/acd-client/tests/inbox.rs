@@ -2246,9 +2246,11 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_blocked_secret_write_never_stops_a_cancel_or_a_listing() {
-    let (f, _c, ib, gate) = setup_gated(held(), None).await;
+    let (f, c, ib, gate) = setup_gated(held(), None).await;
     ib.set_show_idle(true).unwrap();
-    let id = ib.pick("m1/a1", ANSWER_REQ, "allow", 1).unwrap();
+    c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":2,"agent":idle_with_incarnation("i1")})).await;
+    view_until(&ib, "idle reply", |v| v.cards.iter().any(|c| c.key == "m1/a1#i1" && c.can_reply)).await;
+    let id = ib.reply("m1/a1#i1", "next step".into()).unwrap();
     let pairing = {
         let _hold = gate.hold(&gate.hold_set);
         let pairing = {
@@ -2257,7 +2259,8 @@ async fn a_blocked_secret_write_never_stops_a_cancel_or_a_listing() {
         };
         until("the secret write", || gate.entered.load(SeqCst) == 1).await;
         let ib2 = ib.clone();
-        assert!(blocking(move || ib2.set_show_idle(false)).await.is_err());
+        let error = blocking(move || ib2.set_show_idle(false)).await.unwrap_err();
+        assert!(error.contains("Nothing was hidden"));
         assert!(ib.settings().show_idle, "a refused hide leaves the view unchanged");
         let ib2 = ib.clone();
         assert!(blocking(move || ib2.cancel(&id)).await);

@@ -99,7 +99,7 @@ impl EditLock {
             Ok(guard) => Ok(guard),
             Err(std::sync::TryLockError::Poisoned(e)) => Ok(e.into_inner()),
             Err(std::sync::TryLockError::WouldBlock) => Err(
-                "Settings are busy. Nothing was hidden. Press Esc to undo a pending action.".into()
+                "Settings are busy. Nothing was hidden. Use the countdown to cancel a pending action.".into()
             ),
         }
     }
