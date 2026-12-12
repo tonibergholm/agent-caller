@@ -14,6 +14,7 @@ use acd_voice::text::VoiceText;
 use tokio::sync::mpsc;
 
 use super::permissions::{Permission, PermissionState, SPEECH_PERMISSION_REQUIRED};
+use super::status::AssetInstall;
 
 pub const VB_OK: i32 = 0;
 pub const VB_ERR_MIC_DENIED: i32 = 1;
@@ -144,7 +145,7 @@ pub(crate) mod ffi {
         pub fn vb_session_start(generation: u64, max_ms: u32, speech_required: u32) -> i32;
         pub fn vb_session_stop(generation: u64);
         pub fn vb_session_cancel(generation: u64);
-        pub fn vb_install_assets();
+        pub fn vb_install_assets() -> u64;
         pub fn vb_tap_start(keycode: u16, down_mask: u64, out_tap: *mut u64) -> i32;
         pub fn vb_tap_stop();
         pub fn vb_model_plan(id: u64, instructions: *const u8, instructions_len: usize, input: *const u8, input_len: usize, timeout_ms: u32) -> i32;
@@ -175,7 +176,7 @@ pub enum BridgeEvent {
     System,
     /// The screen unlocked or the Mac woke (spec §6.2): alerts may speak again.
     SystemResumed,
-    Assets { ok: bool },
+    Assets { generation: u64, ok: bool },
     /// Swift's microphone started or stopped (S18).
     Capture { generation: u64, on: bool },
     /// Events were lost (S5); the controller fails closed.
@@ -230,7 +231,7 @@ pub unsafe fn decode(ev: &VbEvent) -> Option<BridgeEvent> {
         VB_EV_TAP_DISABLED => Some(BridgeEvent::TapDisabled { tap: g, reenabled: ev.value != 0 }),
         VB_EV_SYSTEM if ev.code == VB_SYS_UNLOCKED => Some(BridgeEvent::SystemResumed),
         VB_EV_SYSTEM => Some(BridgeEvent::System),
-        VB_EV_ASSETS => Some(BridgeEvent::Assets { ok: ev.code == VB_OK as u32 }),
+        VB_EV_ASSETS => Some(BridgeEvent::Assets { generation: g, ok: ev.code == VB_OK as u32 }),
         VB_EV_CAPTURE => Some(BridgeEvent::Capture { generation: g, on: ev.value != 0 }),
         VB_EV_OVERFLOW => Some(BridgeEvent::Overflow),
         VB_EV_PROBE => Some(BridgeEvent::Probe(text())),
@@ -410,6 +411,7 @@ pub fn probe(step: u32) {
 /// the controller's lock); events come back through `start`'s receiver.
 pub struct MacSpeech {
     caps: Mutex<(Capabilities, Option<String>)>,
+    asset_install: Mutex<(u64, AssetInstall)>,
 }
 
 impl Default for MacSpeech {
@@ -420,7 +422,10 @@ impl Default for MacSpeech {
 
 impl MacSpeech {
     pub fn new() -> Self {
-        Self { caps: Mutex::new((Capabilities::CHECKING, None)) }
+        Self {
+            caps: Mutex::new((Capabilities::CHECKING, None)),
+            asset_install: Mutex::new((0, AssetInstall::Idle)),
+        }
     }
 
     pub fn set_capabilities(&self, caps: Capabilities, locale: Option<String>) {
@@ -432,17 +437,36 @@ impl MacSpeech {
         self.caps.lock().unwrap().1.clone()
     }
 
-    // Unused on purpose: its answer re-emits the status, which the Settings
-    // fetch would trigger again.
-    #[allow(dead_code)]
     pub fn refresh(&self) {
         // SAFETY: no arguments; returns at once.
         unsafe { ffi::vb_query_capabilities() }
     }
 
+    pub fn install_status(&self) -> AssetInstall {
+        self.asset_install.lock().unwrap().1
+    }
+
     pub fn install_assets(&self) {
-        // SAFETY: no arguments; returns at once.
-        unsafe { ffi::vb_install_assets() }
+        let mut state = self.asset_install.lock().unwrap();
+        if state.1 == AssetInstall::Downloading {
+            return;
+        }
+        // SAFETY: returns the active id immediately, including a retry during an existing download.
+        *state = (unsafe { ffi::vb_install_assets() }, AssetInstall::Downloading);
+    }
+
+    pub fn finish_install(&self, generation: u64, ok: bool) {
+        let mut state = self.asset_install.lock().unwrap();
+        if state.0 == generation {
+            state.1 = if ok { AssetInstall::Idle } else { AssetInstall::Failed };
+        }
+    }
+
+    pub fn recover_install(&self) {
+        let mut state = self.asset_install.lock().unwrap();
+        if state.1 == AssetInstall::Downloading {
+            state.1 = AssetInstall::Unknown;
+        }
     }
 }
 
@@ -475,6 +499,29 @@ pub type Speech = Arc<MacSpeech>;
 mod tests {
     use super::*;
     use std::mem::{offset_of, size_of};
+
+    #[test]
+    fn a_lost_download_result_is_unknown_until_the_bridge_reports_an_outcome() {
+        let speech = MacSpeech::new();
+        *speech.asset_install.lock().unwrap() = (1, AssetInstall::Downloading);
+        speech.recover_install();
+        assert_eq!(speech.install_status(), AssetInstall::Unknown);
+        speech.finish_install(1, false);
+        speech.recover_install();
+        assert_eq!(speech.install_status(), AssetInstall::Failed);
+    }
+
+    #[test]
+    fn a_queued_result_cannot_overwrite_a_retry_after_overflow() {
+        let speech = MacSpeech::new();
+        *speech.asset_install.lock().unwrap() = (1, AssetInstall::Downloading);
+        speech.recover_install();
+        *speech.asset_install.lock().unwrap() = (2, AssetInstall::Downloading);
+        speech.finish_install(1, false);
+        assert_eq!(speech.install_status(), AssetInstall::Downloading);
+        speech.finish_install(2, true);
+        assert_eq!(speech.install_status(), AssetInstall::Idle);
+    }
 
     #[test]
     fn the_event_layout_matches_the_header() {
@@ -620,8 +667,9 @@ mod tests {
         // Unlock and wake are their own event (final review): alerts resume.
         assert_eq!(unsafe { decode(&e(VB_EV_SYSTEM, VB_SYS_UNLOCKED, 0)) }, Some(BridgeEvent::SystemResumed));
         assert_eq!(VB_SYS_UNLOCKED, 4, "the header's number");
-        assert_eq!(unsafe { decode(&e(VB_EV_ASSETS, 0, 0)) }, Some(BridgeEvent::Assets { ok: true }));
-        assert_eq!(unsafe { decode(&e(VB_EV_ASSETS, VB_ERR_FAILED as u32, 0)) }, Some(BridgeEvent::Assets { ok: false }));
+        let assets = |code| VbEvent { generation: 7, ..e(VB_EV_ASSETS, code, 0) };
+        assert_eq!(unsafe { decode(&assets(0)) }, Some(BridgeEvent::Assets { generation: 7, ok: true }));
+        assert_eq!(unsafe { decode(&assets(VB_ERR_FAILED as u32)) }, Some(BridgeEvent::Assets { generation: 7, ok: false }));
     }
 
     #[test]

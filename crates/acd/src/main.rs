@@ -534,7 +534,8 @@ fn init(dir: &Path, force: bool) -> Result<()> {
     }
     println!("machine id: {id}");
     if let Some(client) = client {
-        println!("client token (add it to the Mac app): {client}");
+        println!("client token (keep private): {client}");
+        println!("Run `acd pair` to connect a remote inbox.");
     }
     Ok(())
 }

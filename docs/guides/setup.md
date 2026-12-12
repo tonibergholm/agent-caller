@@ -33,8 +33,9 @@ Mac inbox    ←── pinned TLS over Tailscale ──────────�
    check the sources you enabled. The inbox connects independently of SSH.
    To keep the systemd user service running after the last logout, run
    `loginctl enable-linger "$USER"` on Linux.
-2. On Linux run `acd pair --host <machine>.<tailnet>.ts.net` with that
-   host's Tailscale name. Treat the whole line as a password. Copy it and
+2. On Linux run `acd pair`. If it can't find the host, follow the
+   [manual pairing instructions](pair-a-remote-machine.md#on-the-remote-machine).
+   Treat the whole line as a password. Copy it and
    choose **Settings → Add from clipboard** on the Mac. Verify the host
    and certificate pin against the Linux terminal, then click **Add machine**.
    Keep the line on the clipboard until import succeeds. The app tries to

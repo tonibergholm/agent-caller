@@ -18,12 +18,12 @@ use crate::ids;
 
 const MAX_LIVE_PRODUCERS: usize = 8;
 const TOMBSTONE_CAP: usize = 4096;
-/// How long an agent whose request ended `uncertain`, or with a producer
-/// message, stays on screen after the producer stopped listing it. The
+/// How long an agent with a receipt or uncertain outcome stays on screen
+/// after the producer stopped listing it. The
 /// client shows the resolution notice on that card for 10 s
 /// (`acd_client::Timing::notice_ttl`); without this the card would vanish
-/// in the same batch as the notice. The agent stays `needs_you` with no
-/// request, so it is read-only.
+/// in the same batch as the notice. Applied answers are done. Problems
+/// still need attention. Neither has a pending request.
 const LINGER_MS: i64 = 15_000;
 
 /// Producers that lost their lease and still hold tombstones. Past this the
@@ -282,15 +282,21 @@ fn request_obs(item: &Item, agent_id: &str) -> RequestObs {
     }
 }
 
-fn agent_obs(pid: &str, item: &Item, agent_id: &str) -> AgentObs {
+fn agent_obs(
+    id: String,
+    title: String,
+    cwd: Option<String>,
+    project: Option<String>,
+    state: AgentState,
+) -> AgentObs {
     AgentObs {
-        id: agent_id.to_owned(),
+        id,
         source: Source::External,
         kind: AgentKind::Other,
-        title: item.agent.title.clone().unwrap_or_else(|| pid.to_owned()),
-        cwd: item.agent.cwd.clone(),
-        project: item.agent.project.clone(),
-        state: AgentState::NeedsYou,
+        title,
+        cwd,
+        project,
+        state,
         failed: false,
         last_message: None,
         can_send: false,
@@ -534,9 +540,18 @@ fn apply_acks(
             }
         };
         txn.apply(observation);
-        if ack.outcome != Outcome::Applied
-            && let Some(agent_key) = p.tracked.get(&q.key).map(|t| t.agent_key.clone())
-        {
+        if let Some(agent_key) = p.tracked.get(&q.key).map(|t| t.agent_key.clone()) {
+            if ack.outcome == Outcome::Applied
+                && let Some(a) = txn.agent(&agent_id(pid, &agent_key))
+            {
+                txn.apply(Observation::AgentUpsert(agent_obs(
+                    a.id.clone(),
+                    a.title.clone(),
+                    a.cwd.clone(),
+                    a.project.clone(),
+                    AgentState::Done,
+                )));
+            }
             p.linger(&agent_key, now);
         }
         p.finish(&q.key);
@@ -581,7 +596,13 @@ fn upsert_items(
         }
         p.agents.insert(item.agent_key.clone());
         p.lingering.remove(&item.agent_key);
-        txn.apply(Observation::AgentUpsert(agent_obs(pid, item, &id)));
+        txn.apply(Observation::AgentUpsert(agent_obs(
+            id.clone(),
+            item.agent.title.clone().unwrap_or_else(|| pid.to_owned()),
+            item.agent.cwd.clone(),
+            item.agent.project.clone(),
+            AgentState::NeedsYou,
+        )));
         txn.apply(Observation::RequestSeen(request_obs(item, &id)));
         match txn.request_id_for(&id, &CorrelationKey(item.key.clone())) {
             Some(request_id) => {

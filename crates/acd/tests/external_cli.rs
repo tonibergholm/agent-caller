@@ -17,7 +17,7 @@ fn status(dir: &std::path::Path) -> String {
 }
 
 #[tokio::test]
-async fn demo_confirms_the_selected_option_and_removes_its_card() {
+async fn demo_confirms_the_selected_option_and_leaves_a_done_receipt() {
     use futures_util::{SinkExt, StreamExt};
     use serde_json::{Value, json};
     use tokio_tungstenite::{client_async, tungstenite::Message};
@@ -68,7 +68,9 @@ async fn demo_confirms_the_selected_option_and_removes_its_card() {
         }
         panic!("daemon closed before confirming the demo");
     }).await.unwrap();
-    assert!(!status(&dir).contains("Agent Caller demo"));
+    let report = status(&dir);
+    assert!(report.contains("Done Other Agent Caller demo"));
+    assert!(!report.contains("Pick a sample colour"));
 }
 
 #[test]

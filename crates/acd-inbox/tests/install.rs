@@ -340,10 +340,11 @@ fn status_names_each_unreadable_secret_status_with_its_own_advice() {
     let l = layout(home.path());
     let socket = fake_service(
         home.path(),
-        serde_json::json!([{"secret":"locked"},{"secret":"missing"},{"secret":"ok"}]),
+        serde_json::json!([{"secret":"locked"},{"secret":"missing"},{"secret":"unreadable"},{"secret":"ok"}]),
     );
     let printed = status_text(&l, &socket, &Recorder::default());
     assert!(printed.contains("1 machine(s) locked: unlock the keyring"), "{printed}");
+    assert!(printed.contains("1 machine(s) unreadable: check the keyring, then retry from the panel"), "{printed}");
     assert!(printed.contains("1 machine(s) missing: the secret is gone; pair the machine again"), "{printed}");
     assert!(!printed.contains("keyring: ok"), "{printed}");
 }

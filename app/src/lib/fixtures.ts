@@ -6,6 +6,7 @@ import type { HudEvent } from "./hud";
 import { VOICE_OFF, type Presentation, type VoiceSettings, type VoiceStatus } from "./voice";
 
 export const STATUS_OK: VoiceStatus = {
+  asset_install: "idle",
   unavailable: null,
   streams_partials: true,
   locale: "en_US",

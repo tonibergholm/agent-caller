@@ -44,7 +44,7 @@
 #define VB_EV_OTHER_KEY 7u    /* another key went down; never says which (S11) */
 #define VB_EV_TAP_DISABLED 8u /* code: 1 timeout, 2 user input; value: 1 if re-enabled */
 #define VB_EV_SYSTEM 9u       /* code: VB_SYS_* */
-#define VB_EV_ASSETS 10u      /* code: VB_OK or VB_ERR_* */
+#define VB_EV_ASSETS 10u      /* generation: installation id; code: VB_OK or VB_ERR_* */
 #define VB_EV_PROBE 11u       /* text: a JSON report with no transcript (Task 1A) */
 #define VB_EV_CAPTURE 12u     /* generation; value: 1 the microphone started, 0 it stopped (S18) */
 #define VB_EV_OVERFLOW 13u    /* events were dropped since the last delivery (S5) */
@@ -93,7 +93,7 @@
 #define VB_SYS_UNLOCKED 4u     /* the screen unlocked or the Mac woke: alerts may speak again (a normal queued event, not the latched lock code) */
 
 typedef struct vb_event {
-    uint64_t generation; /* the session's generation; 0 when not a session event */
+    uint64_t generation; /* generation for this event kind, or 0 if unused */
     uint32_t kind;
     uint32_t code;
     uint32_t value;
@@ -125,9 +125,9 @@ void vb_permission_request(uint32_t permission);
 void vb_query_capabilities(void);
 
 /* Downloads the English speech model on its own task, never on the session
- * path (S4, S21). VB_EV_ASSETS, then a new VB_EV_CAPS. A second call while
- * one runs does nothing. */
-void vb_install_assets(void);
+ * path (S4, S21). Returns the new or already running installation's id.
+ * VB_EV_ASSETS carries that id, followed by a new VB_EV_CAPS. */
+uint64_t vb_install_assets(void);
 
 /* Starts recording `generation` (non-zero). Returns VB_OK, or at once:
  * VB_ERR_NOT_INITIALIZED, VB_ERR_FAILED (generation 0), VB_ERR_MIC_DENIED,

@@ -147,9 +147,12 @@ fn machine_row(machine: &acd_client::view::MachineView, secret: Option<SecretSta
         MachineStatus::Connecting | MachineStatus::Syncing => ("connecting", None),
         MachineStatus::Online => ("online", None),
         MachineStatus::Offline { error, .. } => ("offline", Some(error.clone())),
+        MachineStatus::Incompatible { .. } => (
+            "attention",
+            Some("Update the inbox and daemon together. Restart the daemon, then restart the app.".into()),
+        ),
         MachineStatus::AuthFailed { message }
         | MachineStatus::IdentityChanged { message }
-        | MachineStatus::Incompatible { message }
         | MachineStatus::LocalUnavailable { message } => ("attention", Some(message.clone())),
     };
     let notes = if problem.is_none() { machine.source_notes.clone() } else { Vec::new() };
@@ -524,6 +527,7 @@ mod tests {
                 machine("a", MachineStatus::Syncing, None),
                 machine("b", MachineStatus::IdentityChanged { message: "pin changed".into() }, None),
                 machine("c", MachineStatus::Online, Some("a")),
+                machine("d", MachineStatus::Incompatible { message: "unsupported protocol".into() }, None),
             ],
             cards: vec![],
             hidden_idle: 0,
@@ -535,7 +539,11 @@ mod tests {
         };
         let s = screen(&view, &HashMap::new());
         let rows: Vec<_> = s.machines.iter().map(|m| (m.key.as_str(), m.status.as_str(), m.problem.as_deref())).collect();
-        assert_eq!(rows, vec![("a", "connecting", None), ("b", "attention", Some("pin changed"))]);
+        assert_eq!(rows, vec![
+            ("a", "connecting", None),
+            ("b", "attention", Some("pin changed")),
+            ("d", "attention", Some("Update the inbox and daemon together. Restart the daemon, then restart the app.")),
+        ]);
     }
 
     /// A source note shows for a reachable machine; a machine with a problem

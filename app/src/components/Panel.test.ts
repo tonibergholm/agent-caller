@@ -262,7 +262,9 @@ test("each machine gets a status dot; a failed one also shows its reason", () =>
   expect(dots[1].getAttribute("title")).toBe("box: offline: refused");
   expect(dots[2].getAttribute("title")).toBe("ok: online");
   const alerts = [...container.querySelectorAll(".machine-alert")].map((a) => a.textContent?.trim());
-  expect(alerts).toEqual(["local: local unavailable: socket missing", "box: offline: refused"]);
+  expect(alerts[0]).toBe("local: local unavailable: socket missing");
+  expect(alerts[1]).toMatch(/^box: offline: refused.*Retry in Settings\.$/s);
+  expect(alerts).toHaveLength(2);
 });
 
 test("a duplicate machine entry gets no dot and no filter chip", () => {
@@ -360,6 +362,32 @@ test("Done is collapsed until opened, and its rows then take J/K and E", async (
   expect(container.querySelector(".dot[data-state=done]")).not.toBeNull();
   await userEvent.keyboard("je");
   expect(api.calls).toEqual([["markSeen", "local/d"]]);
+});
+
+test("a receipt stays visible and reachable by keyboard until it expires in collapsed Done", async () => {
+  const api = fakeApi();
+  const receipt = done("local/d");
+  receipt.notice = { tone: "info", text: "Answer confirmed" };
+  const { rerender } = render(Panel, { view: view({ cards: [waiting("local/a"), receipt] }), api });
+  expect(screen.getByText("Answer confirmed")).toBeTruthy();
+  await userEvent.keyboard("je");
+  expect(api.calls).toEqual([["markSeen", "local/d"]]);
+  await rerender({ view: view({ cards: [waiting("local/a"), done("local/d")] }), api });
+  expect(screen.queryByText("Done local/d")).toBeNull();
+});
+
+test("a reply draft survives notice expiry in collapsed Done until cancelled", async () => {
+  const api = fakeApi({ escapeReturns: false });
+  const c = { ...done("local/d"), can_reply: true };
+  const warned = { ...c, notice: { tone: "warning" as const, text: "Not sent" } };
+  const { rerender } = render(Panel, { view: view({ cards: [warned] }), api });
+  await userEvent.keyboard("r");
+  await userEvent.type(screen.getByRole("textbox"), "keep this");
+  await rerender({ view: view({ cards: [c] }), api });
+  expect(screen.getByDisplayValue("keep this")).toBe(document.activeElement);
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByText("Done local/d")).toBeNull();
 });
 
 test("a working row is one line with a working dot and no option buttons", () => {

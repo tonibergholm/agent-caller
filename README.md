@@ -56,7 +56,8 @@ Demo received Green.
 Receipt accepted by acd. No command was run.
 ```
 
-The demo removes the card after the answer or timeout. If interrupted,
+After confirmation, the card stays in Done for 15 seconds so each inbox
+can show its receipt. A timeout removes the unanswered card. If interrupted,
 its lease expires automatically within 90 seconds of startup.
 
 See [setup recipes](docs/guides/setup.md) for a single Mac, a remote Linux
@@ -89,10 +90,10 @@ preview. These screenshots contain fixture data, not live sessions.
 - Says whether an answer landed: "Sent. Waiting for the agent to confirm.",
   then "Answer confirmed", "Answered from another inbox", "Answered.
   Inbox unknown." or "Not confirmed. Check the terminal."
-- For T3 threads, opens the thread in T3 from the Mac card ("Open in T3",
-  `O`), and shows a thread that waits on you without a request (for
-  example a background task that needs a sign-in), with a desktop
-  notification. `acd status` and the Mac panel warn a week before the T3
+- For T3 threads, the Mac card offers **Open in T3** (`O`) when a link
+  is available. If a background task needs a sign-in, the Mac app
+  notifies you and the card says why and where to continue.
+  `acd status` and the Mac panel warn a week before the T3
   token expires.
 - Shows any other agent that herdr detects, with its state and a screen
   preview when it is blocked. These agents are read-only.
@@ -303,7 +304,8 @@ the app remembers its position and size.
 
 Settings lets you change the hotkey and show idle agents, subagent threads
 and hook-only agents (all off by default). Hook-only agents still appear
-when they have a pending request or are waiting on you. Hidden subagent
+when they have a pending request, are waiting on you or have a temporary
+delivery notice. Hidden subagent
 threads are excluded from counts, the tray badge and notifications.
 
 Notifications appear for new requests while the panel is closed. The app

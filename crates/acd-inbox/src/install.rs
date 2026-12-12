@@ -374,7 +374,7 @@ pub fn status(l: &Layout, socket: &Path, runner: &dyn Runner, out: &mut dyn Writ
                 let hint = match st.as_str() {
                     "locked" => "unlock the keyring, then retry from the panel",
                     "missing" => "the secret is gone; pair the machine again",
-                    "unreadable" => "the stored secret is damaged; pair the machine again",
+                    "unreadable" => "check the keyring, then retry from the panel",
                     _ => "the keyring did not answer; retry from the panel",
                 };
                 writeln!(out, "keyring: {n} machine(s) {st}: {hint}")?;

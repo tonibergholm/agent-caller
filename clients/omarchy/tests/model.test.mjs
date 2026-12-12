@@ -74,6 +74,10 @@ test("machine notes follow the filter and replace stale notes with recovery step
   assert.match(M.machineNotes(v, "m1")[0], /^Box: Update the inbox and daemon/);
   m.status.kind = "offline";
   assert.match(M.machineNotes(v, "")[0], /Retry in Settings/);
+  m.status.kind = "identity_changed";
+  assert.match(M.machineNotes(v, "")[0], /Verify.*before pairing again/);
+  m.status = { kind: "local_unavailable", message: "Local socket unavailable" };
+  assert.deepEqual(M.machineNotes(v, ""), ["Box: Local socket unavailable"]);
   m.duplicate_of = "other";
   assert.deepEqual(M.machineNotes(v, ""), []);
 });
@@ -108,10 +112,13 @@ test("a locked keyring is not shown as not paired", () => {
   assert.equal(M.keyringLocked(settings), true);
   settings.machines[0].secret = "missing";
   assert.equal(M.machineChips(v, settings)[0].status, "not_paired");
+  settings.machines[0].secret = "unreadable";
+  assert.equal(M.machineChips(v, settings)[0].label, "Check keyring");
   settings.machines[0].secret = "unknown";
   assert.equal(M.machineChips(v, settings)[0].label, "Keyring state unknown. Retry");
   settings.machines[0].secret = "ok";
   assert.equal(M.machineChips(v, settings)[0].status, "error");
+  assert.equal(M.machineChips(v, settings)[0].label, "Auth failed. Pair again");
   assert.equal(M.keyringLocked(settings), false);
 });
 
@@ -194,12 +201,14 @@ test("typed answers and replies are checked as acd-client checks them", () => {
 test("every service error code has text, and unknown codes fall back", () => {
   for (const code of ["stale", "unknown_card", "not_answerable", "unknown_option", "already_counting", "bad_text",
     "cannot_reply", "cannot_mark_seen", "hidden", "unknown_machine", "not_paired", "bad_name", "bad_pairing",
-    "bad_request", "secret_store_locked", "secret_store_timeout", "secret_store_failed", "settings_failed",
+    "not_tailscale", "bad_request", "secret_store_locked", "secret_store_timeout", "secret_store_failed", "settings_failed",
     "duplicate_id", "unsupported", "unreachable"]) {
     assert.ok(M.errorText(code).length > 0, code);
     assert.notEqual(M.errorText(code), M.errorText("never-heard-of-it"), code);
   }
   assert.equal(M.errorText("stale"), "The request changed. Review it again.");
+  assert.match(M.errorText("not_tailscale"), /Use the machine's Tailscale name or address/);
+  assert.match(M.errorText("bad_pairing"), /Run `acd pair`/);
 });
 
 test("after outcomes_lost, this view's unfinished actions are uncertain", () => {

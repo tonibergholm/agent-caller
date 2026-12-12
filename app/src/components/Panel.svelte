@@ -64,8 +64,8 @@
   const filter = $derived(machines.some((m) => m.key === machineFilter) ? machineFilter : null);
   const secs = $derived(sections(view.cards, filter));
   // What J/K, the digits and the other shortcuts see: only the cards on screen.
-  // A Done card with a countdown stays out of the collapse, so Esc has a target on screen.
-  const doneShown = $derived(doneOpen ? secs.done : secs.done.filter((c) => c.action !== null));
+  // Expiring a receipt must not close an editor or discard its draft.
+  const doneShown = $derived(doneOpen ? secs.done : secs.done.filter((c) => c.action || c.notice || st.replyFor === c.key));
   const visible = $derived([...secs.needs, ...secs.working, ...doneShown]);
   const nav = $derived<InboxView>({ ...view, cards: visible });
   // The summary counts what the sections show (all machines, no filter).
@@ -403,6 +403,7 @@
     {@const reason = statusReason(m.status)}
     <div class="machine-alert" role="status" data-status={m.status.kind}>
       {m.name}: {statusKind(m.status)}{#if reason}<span class="reason">: {reason}</span>{/if}
+      {#if m.status.kind === "offline"}<div>Check the connection and that acd is running. Retry in Settings.</div>{/if}
     </div>
   {/each}
   <!-- What a source on a reachable machine reports (a degraded T3, a token about

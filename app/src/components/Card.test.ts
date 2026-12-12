@@ -534,13 +534,18 @@ test("an answer on its way waits for the agent to confirm it", () => {
   expect(screen.queryByText(/confirmed\b/i)).toBeNull();
 });
 
-test("a T3 background input wait says why and where, with nothing to answer here", () => {
+test("a T3 input wait directs the user to T3 without assuming the daemon hosts it", () => {
   const c = card({ key: "m/x" });
   c.agent = { ...c.agent, source: "t3", pending: null, waiting_on: "gcloud auth login", can_send: false };
   const { container } = render(Card, props(c));
   expect(container.querySelector(".waiting")?.textContent).toBe("Waiting on you gcloud auth login");
-  expect(screen.getByText("Continue in T3")).toBeTruthy();
+  expect(screen.getByText("Find this thread in T3 by its title.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /reply|open in t3/i })).toBeNull();
   expect(container.querySelectorAll("button.option").length).toBe(0);
+  cleanup();
+  c.agent = { ...c.agent, title: "" };
+  render(Card, props(c));
+  expect(screen.getByText("Find the task waiting for you in T3.")).toBeTruthy();
   // Without the field (older daemons) the card reads as before.
   cleanup();
   c.agent = { ...c.agent, waiting_on: undefined };
@@ -553,6 +558,7 @@ test("a T3 card with a link offers Open in T3; one without does not", async () =
   const c = card({ key: "m/x" });
   c.agent = { ...c.agent, source: "t3", pending: null, waiting_on: "gcloud auth login", open: { type: "t3_thread", environment_id: "env", thread_id: "t" } };
   render(Card, { ...props(c), onopen });
+  expect(screen.getByText("Continue in T3")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: /open in t3/i }));
   expect(onopen).toHaveBeenCalled();
   cleanup();

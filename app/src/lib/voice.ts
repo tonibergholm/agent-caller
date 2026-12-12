@@ -75,6 +75,7 @@ export type ModelState = { state: "checking" } | { state: "available" } | { stat
 
 /** Mirrors voice::status::VoiceStatus. */
 export type VoiceStatus = {
+  asset_install: "idle" | "downloading" | "failed" | "unknown";
   unavailable: Unavailable | null;
   streams_partials: boolean;
   locale: string | null;

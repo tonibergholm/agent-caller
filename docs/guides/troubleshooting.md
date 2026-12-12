@@ -26,8 +26,8 @@ connection is pinged after 15 s and dropped after 10 s more without reply.
 | `offline: HTTP error: 503 Service Unavailable` | Pre-auth refusal, see below. | Wait, close extra clients. |
 | `auth failed: The token was rejected. Re-pair this machine.` | The client token changed (`acd token rotate client`, close code 4401) or the line was wrong. | Run `acd pair`, remove the machine, add the new line. |
 | `auth failed: acd rejected client.token; re-reading it` | The local app's token file changed. | Wait: it re-reads the file. |
-| `identity changed: Server identity changed. Re-pair this machine.` | The certificate does not match the pin (`acd tls rotate`, a reinstall, or another host at that address). Retried every 30 s, never trusted. | If you did it, `acd pair` and re-add. If not, do not re-pair: see [security-for-users.md](security-for-users.md). |
-| `incompatible: Update the inbox and daemon together, then reconnect.` | The inbox and `acd` do not share a protocol version. Older clients may say `unsupported protocol`. | Update both, restart the service and press Retry. |
+| `identity changed: Verify the change on the host before pairing again.` | The server's public key does not match the pin after `acd tls rotate`, a reinstall or a change of host. The inbox retries every 30 s. | Confirm the change on the host before running `acd pair` and adding the machine again. If the change is unexplained, [do not re-pair](security-for-users.md). |
+| `incompatible: Update the inbox and daemon together, then reconnect.` | The inbox and `acd` do not share a protocol version. Older clients may say `unsupported protocol`. | Update both, restart the service and press Retry. Android shows `attention` and has no Retry button. Save any drafts before restarting. If the app is still running, use **Force stop** in Android settings and reopen it. |
 | `local unavailable: <reason>` | The local socket or token is unusable (next table). | Fix the file named. |
 | `local unavailable: the local acd.sock endpoint is unavailable on this platform; pair a remote machine instead` | Windows and Android have no local endpoint. | Pair a remote machine. |
 
@@ -76,7 +76,7 @@ the origin is in `allowed_origins` (empty by default).
 | `That is not an acd pairing line. Run \`acd pair\` on the machine and copy its output.` | The text is not `acd://<host>:<port>?pin=sha256:<43 chars>#<token>`: bad scheme, host, port, pin or token. Copy the whole line. |
 | `The clipboard does not hold an acd pairing line.` | The clipboard is empty. |
 | `That address is not a Tailscale or loopback address. Use the machine's Tailscale name or address.` | The host in the line is not on the tailnet. Use `acd pair --host`. |
-| `Pair this machine: run \`acd pair\` there, copy the line, then Add from clipboard` | The machine is listed but has no saved secret. |
+| **Pair this machine again.** Run `acd pair` there and import the line in this inbox. | The machine is listed but has no saved secret. On Mac or iOS, choose **Add from clipboard**, verify the preview and choose **Add machine**. On Android, use **Paste** then **Pair**. On Omarchy, paste the line and press **Add**. |
 | `stored credentials unreadable` / `The stored credentials for this machine cannot be read. Remove it and add it again to re-pair.` | The Keychain item is damaged. Remove and re-add. |
 | `Could not read machine credentials`, `Could not save machine credentials`, `Could not read saved machine credentials` | The Keychain or keyring refused. Unlock it and retry. |
 | `acd: could not find a Tailscale host; pass --host` | `acd pair` could not ask Tailscale. Pass `--host`. |
@@ -172,12 +172,14 @@ addresses unavailable` and listens on loopback only.
 | Agent inbox unreachable (bar icon) | `acd-inbox status`. |
 | The inbox service is not running. Start it with: systemctl --user start acd-inbox | Run it. |
 | The inbox service did not understand that. Update the plugin or the service. | Run `acd-inbox install` again, then `omarchy-restart-shell`. |
+| Check keyring | Make sure Secret Service is running and the keyring is unlocked. Press **Retry** for the machine in Settings. If the keyring works but this entry remains unreadable, pair the machine again. |
 | The keyring is locked. Unlock it and try again. / The keyring could not be used. / The keyring is not responding. Press Retry on the machine once it answers. / Keyring state unknown. Retry | Unlock the Secret Service keyring (press **Unlock keyring**), then **Retry**. |
 | This machine is not paired. Paste its pairing line. | Add the line in settings. |
 | Answer this one in the terminal. / Too long to show here. Answer it in the terminal. / Scroll the whole card into view to answer it, or answer in the terminal. | Read-only or partly hidden card. |
 | That agent is gone. / The agent is hidden now. Nothing was sent. / The request changed. Your answer was not sent. / The request changed. Review it again. / That was already sent. | Re-read the card; nothing was delivered. |
 | Type something first. / That is too long to send. / The text has characters that cannot be sent. | Fix the text (answers: 16 KiB; replies: 64 KiB). |
-| Names are 1 to 64 characters. / Could not save the settings. | Fix the name; retry. |
+| Names are 1 to 64 characters. | Enter a nonblank name of at most 64 characters. |
+| Could not save the settings. | A failed visibility change leaves the previous setting in effect. Press Esc immediately to undo the newest pending action if needed. Finish any machine edit and retry the setting. If it still fails, check that the inbox can write its settings file. |
 | `another acd-inbox is running (<path> is locked)` | One service per user. |
 | `<path>: the runtime directory must be a directory you own, mode 0700, and not a symlink` | Fix `XDG_RUNTIME_DIR`. |
 | `XDG_RUNTIME_DIR is not set; acd-inbox runs inside a user session` | Run it from a user session. |
@@ -193,6 +195,12 @@ addresses unavailable` and listens on loopback only.
 | The phone's secure storage could not be reset. Try again later. | Retry. |
 
 ## Mac voice
+
+If Settings says **Could not refresh voice status**, click **Retry voice
+status**. When the English model is missing, click **Download speech
+model**. Settings shows the download in progress until macOS reports a
+result. If installation fails or its result is unknown, check the current
+status by reopening Settings and retry if the model is still missing.
 
 Shown on the HUD or in settings: "Microphone access is off for Agent Caller."
 and "Speech Recognition is off for Agent Caller." (System Settings → Privacy &

@@ -35,11 +35,19 @@ receive one.
 A `Bash` permission card from the Claude or Codex hooks shows the command
 with the directory it runs in.
 
-For T3 threads, the Mac card has **Open in T3** (`O`), which opens the
-thread in T3. A T3 thread whose background task needs you (for example a
-sign-in) shows **Waiting on you** with the reason and **Continue in T3**
-instead of options, and the Mac app sends a notification, "<agent> on
-<machine>: Waiting on you". The reason stays on the card.
+When the daemon supplies both the environment and thread IDs, the Mac
+card offers **Open in T3** (`O`). If the button is missing or your T3 app
+isn't linked to that environment, open the T3 environment configured
+by `t3.url` and find the thread by its title and worktree. The machine
+name on the card identifies the daemon. T3 can run on another host.
+
+When a background task needs you to sign in or take another action,
+the card shows **Waiting on you** and the reason. It says **Continue in T3**
+when the button is available. Otherwise, look for the thread by title.
+If the title is missing or matches several threads, compare the waiting
+task and any worktree path shown on the card. The Mac app sends a
+notification. A wait alone offers no reply. An ordinary background task
+stays in Working.
 
 ## herdr
 

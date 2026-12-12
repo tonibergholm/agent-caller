@@ -15,7 +15,7 @@ things to protect are the credentials that let a client answer.
 |---|---|---|
 | Client token (`client.token`) | `~/.config/acd/`, mode 0600; in every pairing line; in the Keychain, keyring or Android Keystore file on clients | Answering, replying and reading requests over `acd/1`. 32 random bytes, compared in constant time. |
 | Pairing line (`acd://...#token`) | Printed by `acd pair`; clipboard | The client token plus the pin. Treat it as the token. |
-| Pin (`?pin=sha256:...`) | In the pairing line; derived from `tls.pem` | Tells the client which server certificate to accept. A client refuses any other certificate. The pin is not a secret, but it only helps when you got it from the right machine. |
+| Pin (`?pin=sha256:...`) | In the pairing line, derived from `tls.pem` | Identifies the server's public key (SPKI). The client refuses a different key. The pin is public, but it only helps when you got it from the right machine. |
 | TLS key (`tls.pem`) | `~/.config/acd/`, mode 0600 | The daemon's identity. Whoever holds it can pose as that daemon. |
 | Hook token (`hook-tokens.json`; older installs also put it in the `X-Acd-Token` header in `~/.claude/settings.json`) | `~/.config/acd/`, mode 0600 | The hook endpoint. The `acd hook` shim reads it and sends it over `hook.sock`. |
 | T3 token (`t3.token`) | `~/.config/acd/`, mode 0600 | acd's access to your T3 server. It travels over plain `ws://` to `localhost`, loopback or a Tailscale IP. For a T3 server on this machine, acd first checks that the server runs as your user. |
@@ -43,9 +43,9 @@ acd tls rotate
 acd token rotate client
 ```
 
-then pair every client again. A client that sees a different certificate than
-its pin shows "Server identity changed. Re-pair this machine." and does not
-connect. Do not re-pair until you know why the certificate changed.
+then pair every client again. If the server's public key no longer matches
+the pin, the inbox reports an identity change and refuses to connect.
+Verify the change on the host before pairing again.
 
 Hook token (for example `settings.json` was committed or shared). First stop
 tracking the file: `acd token rotate hook` and `acd hooks install` both refuse

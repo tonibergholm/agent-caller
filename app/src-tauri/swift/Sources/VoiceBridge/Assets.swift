@@ -18,6 +18,7 @@ final class Assets: @unchecked Sendable {
     private var cached: Event?
     private var resolved: Locale?
     private var installing = false
+    private var installGeneration: UInt64 = 0
     private var issued = 0
     private var applied = 0
     private let bridge: Bridge
@@ -77,18 +78,20 @@ final class Assets: @unchecked Sendable {
         lock.unlock()
     }
 
-    func install() {
+    func install(download: @escaping @Sendable () async -> Int32 = Assets.download) -> UInt64 {
         lock.lock()
-        let busy = installing
+        defer { lock.unlock() }
+        if installing { return installGeneration }
+        installGeneration += 1
+        let generation = installGeneration
         installing = true
-        lock.unlock()
-        if busy { return }
         Task.detached {
-            let code = await Assets.download()
+            let code = await download()
             self.finishInstall()
-            self.bridge.emit(Event(kind: VB_EV_ASSETS, code: UInt32(bitPattern: code)))
+            self.bridge.emit(Event(generation: generation, kind: VB_EV_ASSETS, code: UInt32(bitPattern: code)))
             self.query()
         }
+        return generation
     }
 
     private static func capsEvent(_ unavailable: UInt32, _ rate: UInt32 = 0, _ locale: Locale? = nil) -> Event {
@@ -147,6 +150,6 @@ public func vb_query_capabilities() {
 }
 
 @_cdecl("vb_install_assets")
-public func vb_install_assets() {
+public func vb_install_assets() -> UInt64 {
     Assets.shared.install()
 }

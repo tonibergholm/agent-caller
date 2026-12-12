@@ -25,7 +25,9 @@ acd service install     # launchd agent, starts at login
 acd status              # sources, agents, open requests
 ```
 
-`acd init` prints the machine id and the client token once. The files are
+`acd init` prints the machine id and the client token once. Keep the token
+private. The local app reads it automatically. For a remote inbox, use
+the [full pairing line](pair-a-remote-machine.md). The files are
 `client.token`, `hook-tokens.json`, `machine-id`, `config.toml` and `tls.pem`
 in `~/.config/acd/`, all mode 0600 in a 0700 directory. Set `ACD_CONFIG_DIR`
 to use another directory.

@@ -158,7 +158,7 @@ const CHIP_TEXT = {
   error: "Error",
   locked: "Keyring locked",
   not_paired: "Not paired",
-  unreadable: "Pair again",
+  unreadable: "Check keyring",
   unknown: "Keyring state unknown. Retry",
 };
 
@@ -176,7 +176,8 @@ export function machineChips(view, settings) {
         else if (e.secret === "unreadable") status = "unreadable";
         else if (e.secret === "unknown") status = "unknown";
       }
-      return { key: m.key, name: m.name, status, label: CHIP_TEXT[status] };
+      const rejected = m.status.kind === "auth_failed" && e?.endpoint.kind === "tcp" && e.secret === "ok";
+      return { key: m.key, name: m.name, status, label: rejected ? "Auth failed. Pair again" : CHIP_TEXT[status] };
     });
 }
 
@@ -190,6 +191,10 @@ export function machineNotes(view, filter) {
       notes.push(m.name + ": Update the inbox and daemon together, then reconnect.");
     } else if (m.status.kind === "offline") {
       notes.push(m.name + ": Check the connection and that acd is running. Retry in Settings.");
+    } else if (m.status.kind === "identity_changed") {
+      notes.push(m.name + ": Server identity changed. Verify the change on the host before pairing again.");
+    } else if (m.status.kind === "local_unavailable" || (m.is_local && m.status.kind === "auth_failed")) {
+      notes.push(m.name + ": " + m.status.message);
     }
   }
   return notes;
@@ -498,6 +503,7 @@ const ERRORS = {
   not_paired: "This machine is not paired. Paste its pairing line.",
   bad_name: "Names are 1 to 64 characters.",
   bad_pairing: "That is not an acd pairing line. Run `acd pair` on the machine and copy its output.",
+  not_tailscale: "That address is not a Tailscale or loopback address. Use the machine's Tailscale name or address.",
   bad_request: UPDATE,
   secret_store_locked: "The keyring is locked. Unlock it and try again.",
   secret_store_timeout: "The keyring is not responding. Press Retry on the machine once it answers.",
