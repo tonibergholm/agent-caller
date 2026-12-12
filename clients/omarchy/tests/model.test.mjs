@@ -74,6 +74,10 @@ test("machine notes follow the filter and replace stale notes with recovery step
   assert.match(M.machineNotes(v, "m1")[0], /^Box: Update the inbox and daemon/);
   m.status.kind = "offline";
   assert.match(M.machineNotes(v, "")[0], /Retry in Settings/);
+  m.status.kind = "identity_changed";
+  assert.match(M.machineNotes(v, "")[0], /Verify.*before pairing again/);
+  m.status = { kind: "local_unavailable", message: "Local socket unavailable" };
+  assert.deepEqual(M.machineNotes(v, ""), ["Box: Local socket unavailable"]);
   m.duplicate_of = "other";
   assert.deepEqual(M.machineNotes(v, ""), []);
 });
@@ -112,6 +116,7 @@ test("a locked keyring is not shown as not paired", () => {
   assert.equal(M.machineChips(v, settings)[0].label, "Keyring state unknown. Retry");
   settings.machines[0].secret = "ok";
   assert.equal(M.machineChips(v, settings)[0].status, "error");
+  assert.equal(M.machineChips(v, settings)[0].label, "Auth failed. Pair again");
   assert.equal(M.keyringLocked(settings), false);
 });
 

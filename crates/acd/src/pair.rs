@@ -30,7 +30,9 @@ pub async fn print(dir: &Path, requested_host: Option<String>) -> Result<()> {
     .to_line();
     Pairing::parse(&line).context("invalid pairing host")?;
     println!("{line}");
-    eprintln!("This pairing line contains a secret. Share it only with the intended app.");
+    eprintln!("Keep this line secret. Anyone with it can read and answer requests.");
+    eprintln!("Lost a device or shared the line? Run `acd token rotate client` on this host.");
+    eprintln!("This disconnects all paired inboxes. Run `acd pair` again and re-pair each trusted inbox.");
     Ok(())
 }
 

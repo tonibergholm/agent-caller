@@ -85,12 +85,13 @@ on the Mac's network address.
 ### Pairing
 
 Run `acd pair` on the daemon's machine and copy the line it prints. On the
-phone, open Settings (the gear in the header) and tap Add from clipboard. iOS
-may ask whether the app can read the clipboard; allow it. The clipboard
-route works with Universal Clipboard from a Mac. Only Tailscale addresses are
-accepted. The app stores the secret in the iOS Keychain and clears the clipboard once
-the machine is saved: the line contains the pairing secret. If the import
-fails, the line stays on the clipboard for another try.
+iPhone or iPad, open Settings (the gear in the header), tap **Add from
+clipboard** and allow clipboard access if prompted. Universal Clipboard
+works from a Mac. Compare the host, port and certificate pin prefix with
+the terminal output. If they match, tap **Add machine** without changing
+the clipboard. The app saves the secret in the iOS Keychain and tries to
+clear the clipboard. If the line remains after pairing or you stop trying,
+replace it with something harmless.
 
 ### Dev pairing in the simulator
 

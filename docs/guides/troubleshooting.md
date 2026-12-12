@@ -76,7 +76,7 @@ the origin is in `allowed_origins` (empty by default).
 | `That is not an acd pairing line. Run \`acd pair\` on the machine and copy its output.` | The text is not `acd://<host>:<port>?pin=sha256:<43 chars>#<token>`: bad scheme, host, port, pin or token. Copy the whole line. |
 | `The clipboard does not hold an acd pairing line.` | The clipboard is empty. |
 | `That address is not a Tailscale or loopback address. Use the machine's Tailscale name or address.` | The host in the line is not on the tailnet. Use `acd pair --host`. |
-| `Pair this machine: run \`acd pair\` there, copy the line, then Add from clipboard` | The machine is listed but has no saved secret. |
+| **Pair this machine again.** Run `acd pair` there and import the line in this inbox. | The machine is listed but has no saved secret. On Mac or iOS, choose **Add from clipboard**, verify the preview and choose **Add machine**. On Android, use **Paste** then **Pair**. On Omarchy, paste the line and press **Add**. |
 | `stored credentials unreadable` / `The stored credentials for this machine cannot be read. Remove it and add it again to re-pair.` | The Keychain item is damaged. Remove and re-add. |
 | `Could not read machine credentials`, `Could not save machine credentials`, `Could not read saved machine credentials` | The Keychain or keyring refused. Unlock it and retry. |
 | `acd: could not find a Tailscale host; pass --host` | `acd pair` could not ask Tailscale. Pass `--host`. |

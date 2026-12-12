@@ -2295,7 +2295,11 @@ fn a_stale_hook_sock_is_replaced() {
     drop(UnixListener::bind(&sock).unwrap()); // left by a crashed daemon
     // Linux may reuse the inode number, so the request below, not the inode,
     // proves the stale socket was replaced.
-    assert!(std::os::unix::net::UnixStream::connect(&sock).is_err());
+    // A concurrent child can hold the listener between fork and exec.
+    wait_until("hook socket becomes stale", || {
+        std::os::unix::net::UnixStream::connect(&sock)
+            .is_err_and(|e| e.kind() == std::io::ErrorKind::ConnectionRefused)
+    });
     let _started = start_daemon(&dir, None, "", &[]);
     assert_eq!(mode(&sock), 0o600);
     let body = claude_fixture("payload-UserPromptSubmit.json");

@@ -23,7 +23,7 @@ pub const NOTICE_INBOX_UNKNOWN: &str = "Answered. Inbox unknown.";
 pub const NOTICE_OFFLINE_NOT_SENT: &str = "Offline. Nothing was sent.";
 pub const NOTICE_REQUEST_CHANGED: &str = "The request changed. Nothing was sent.";
 pub const NOTICE_NOT_PAIRED: &str =
-    "Pair this machine: run `acd pair` there, copy the line, then Add from clipboard";
+    "Pair this machine again. Run `acd pair` there and import the line in this inbox.";
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]

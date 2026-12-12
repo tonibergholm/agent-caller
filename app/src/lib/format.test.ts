@@ -15,6 +15,7 @@ test("status formatting", () => {
   expect(statusReason({ kind: "offline", since_ms: 0, error: "refused" })).toBe("refused");
   expect(statusReason({ kind: "online" })).toBeNull();
   expect(statusReason({ kind: "incompatible", message: "unsupported protocol" })).toMatch(/Update the inbox and daemon/);
+  expect(statusReason({ kind: "identity_changed", message: "Pair again" })).toMatch(/Verify.*before pairing again/);
   expect(statusText({ kind: "auth_failed", message: "bad token" })).toBe("auth failed: bad token");
   expect(statusText({ kind: "offline", since_ms: 0, error: "refused" })).toBe("offline: refused");
   expect(statusText({ kind: "syncing" })).toBe("syncing");

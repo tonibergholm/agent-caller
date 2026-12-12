@@ -419,13 +419,13 @@
 
   <section aria-label="Add a machine">
     <p>
-      On the machine, run <code>acd pair</code> and copy its line. Then click Add from clipboard.
-      Copy something else afterwards; the line contains a secret.
+      Run <code>acd pair</code> on the machine, copy the secret line and choose Add from clipboard.
+      Keep it on the clipboard until the machine is saved, then clear it if needed.
     </p>
     {#if preview}
       <p>
         Add <strong>{previewAddress(preview)}</strong>, certificate pin <code>{previewPin(preview)}</code>?
-        Only add a machine you recognise.
+        Check the address and pin prefix against the machine’s terminal before choosing Add machine.
       </p>
       <button onclick={importPairing}>Add machine</button>
       <button onclick={() => (preview = null)}>Cancel</button>
