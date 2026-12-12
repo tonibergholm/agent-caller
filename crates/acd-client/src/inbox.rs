@@ -1,7 +1,7 @@
 use crate::{
     Timing,
     actions::{Action, ActionKind, ActionOwner, Actions, Semantics, TextSemantics, check_reason, notice_for},
-    commands::{Command, Outcome},
+    commands::{AnswerOwner, Command, Outcome},
     conn::{self, MachineHandle, MachineState, now_ms},
     endpoint::{self, Endpoint},
     settings::{EndpointConfig, MachineEntry, MachineSecret, SecretError, SecretErrorKind, SecretStatus, SecretStore, Settings},
@@ -284,12 +284,43 @@ mod tests {
         assert_eq!(default_machine_name("box.example.org"), "box");
     }
 }
+struct RequestScope {
+    machine: String,
+    instance: u64,
+    epoch: String,
+    resolution: bool,
+    agent: String,
+    request: String,
+}
+
+impl RequestScope {
+    fn current(&self, states: &HashMap<String, MachineState>) -> bool {
+        states.get(&self.machine).is_some_and(|state| {
+            if state.instance != self.instance {
+                return false;
+            }
+            // A lost result must still warn after restart, but never on a new prompt.
+            let pending = state.session.agents.get(&self.agent).and_then(|a| a.pending.as_ref());
+            // Until the new snapshot arrives the old agent can still be present.
+            let Some(cursor) = state.session.cursor() else {
+                return !self.resolution;
+            };
+            let same_epoch = cursor.epoch == self.epoch;
+            if let Some(pending) = pending {
+                same_epoch && pending.id == self.request
+            } else {
+                same_epoch || !self.resolution
+            }
+        })
+    }
+}
+
 struct Inner {
     settings: Settings,
     machines: Vec<Machine>,
     actions: Actions,
     busy: HashSet<String>,
-    notices: HashMap<String, (Notice, Instant)>,
+    notices: HashMap<String, (Notice, Instant, Option<RequestScope>)>,
     #[allow(dead_code)] // Reserved for the notification state added by Task 11.
     notified: NotifyGate,
 }
@@ -464,7 +495,7 @@ impl Inbox {
     #[cfg(feature = "testing")]
     pub fn expire_notices_for_test(&self) {
         let now = Instant::now();
-        for (_, expires) in self.inner.lock().unwrap().notices.values_mut() {
+        for (_, expires, _) in self.inner.lock().unwrap().notices.values_mut() {
             *expires = now;
         }
         self.wake();
@@ -619,6 +650,7 @@ impl Inbox {
                     (
                         notice("Offline. Nothing was sent.", NoticeTone::Warning),
                         Instant::now() + self.opts.timing.notice_ttl,
+                        None,
                     ),
                 );
             }
@@ -721,6 +753,7 @@ impl Inbox {
                 (
                     notice("Offline. Nothing was sent.", NoticeTone::Warning),
                     Instant::now() + self.opts.timing.notice_ttl,
+                    None,
                 ),
             );
         }
@@ -930,7 +963,7 @@ impl Inbox {
                         .actions
                         .next_due()
                         .into_iter()
-                        .chain(inner.notices.values().map(|(_, t)| *t))
+                        .chain(inner.notices.values().map(|(_, t, _)| *t))
                         .min()
                 };
                 match due {
@@ -951,7 +984,6 @@ impl Inbox {
         }
         let mut inner = self.inner.lock().unwrap();
         let now = Instant::now();
-        inner.notices.retain(|_, (_, expires)| *expires > now);
         let states: HashMap<String, MachineState> = inner
             .machines
             .iter()
@@ -961,6 +993,9 @@ impl Inbox {
                     .map(|h| (m.entry.key.clone(), h.state().borrow().clone()))
             })
             .collect();
+        inner.notices.retain(|_, (_, expires, receipt)| {
+            *expires > now && receipt.as_ref().is_none_or(|r| r.current(&states))
+        });
         // Semantic validation runs on every published rebuild; the timer loop also validates immediately before firing.
         for (key, state) in &states {
             let invalid = inner.actions.remove_invalid(key, |a| check_reason(a, state).err());
@@ -968,7 +1003,7 @@ impl Inbox {
                 self.emit(&action, ActionOutcome::NotSent { reason });
                 inner
                     .notices
-                    .insert(action.card_key, (notice_for(reason), now + self.opts.timing.notice_ttl));
+                    .insert(action.card_key, (notice_for(reason), now + self.opts.timing.notice_ttl, None));
             }
         }
         let inputs: Vec<MachineInput> = inner
@@ -983,7 +1018,7 @@ impl Inbox {
         let notices = inner
             .notices
             .iter()
-            .map(|(k, (n, _))| (k.clone(), n.clone()))
+            .map(|(k, (n, _, _))| (k.clone(), n.clone()))
             .collect();
         let busy = inner.busy.clone();
         let input = view::ViewInput {
@@ -1042,6 +1077,10 @@ impl Inbox {
                 self.not_sent(&action, reason).await;
                 continue;
             }
+            let Some(epoch) = state.session.cursor().map(|cursor| cursor.epoch.clone()) else {
+                self.not_sent(&action, NotSentReason::Offline).await;
+                continue;
+            };
             let validation_action = action.clone();
             let cmd = match action.kind {
                 ActionKind::Answer(s) => Command::Answer {
@@ -1077,7 +1116,7 @@ impl Inbox {
                         let mut inner = ib.inner.lock().unwrap();
                         inner.notices.insert(
                             validation_action.card_key.clone(),
-                            (notice_for(reason), Instant::now() + ib.opts.timing.notice_ttl),
+                            (notice_for(reason), Instant::now() + ib.opts.timing.notice_ttl, None),
                         );
                         None
                     }
@@ -1102,13 +1141,25 @@ impl Inbox {
                     });
                 let mut inner = ib.inner.lock().unwrap();
                 inner.busy.remove(&action.card_key);
-                if !resolved
+                // On reconnect the command task can wake after the resolution event.
+                let already_resolved = inner.notices.get(&action.card_key)
+                    .and_then(|(_, _, receipt)| receipt.as_ref())
+                    .is_some_and(|r| r.resolution && r.instance == action.instance && Some(r.request.as_str()) == request_id);
+                if !resolved && !already_resolved
                     && let Some(out) = out
                     && let Some(n) = view::notice_for_outcome(&out)
                 {
+                    let scope = request_id.map(|request| RequestScope {
+                        machine: action.machine_key,
+                        instance: action.instance,
+                        epoch,
+                        resolution: false,
+                        agent: action.agent_id,
+                        request: request.to_owned(),
+                    });
                     inner.notices.insert(
                         action.card_key,
-                        (n, Instant::now() + ib.opts.timing.notice_ttl),
+                        (n, Instant::now() + ib.opts.timing.notice_ttl, scope),
                     );
                 }
                 drop(inner);
@@ -1125,7 +1176,7 @@ impl Inbox {
     async fn set_notice(&self, key: &str, n: Notice) {
         self.inner.lock().unwrap().notices.insert(
             key.into(),
-            (n, Instant::now() + self.opts.timing.notice_ttl),
+            (n, Instant::now() + self.opts.timing.notice_ttl, None),
         );
         self.wake();
     }
@@ -1147,6 +1198,7 @@ impl Inbox {
                         (
                             notice("Offline. Nothing was sent.", NoticeTone::Warning),
                             Instant::now() + self.opts.timing.notice_ttl,
+                            None,
                         ),
                     );
                 }
@@ -1208,7 +1260,9 @@ impl Inbox {
                 by,
                 reason,
                 message,
-                mine,
+                owner,
+                request_id,
+                epoch,
                 ..
             } => {
                 let incarnation = m
@@ -1216,15 +1270,21 @@ impl Inbox {
                     .as_ref()
                     .and_then(|h| h.state().borrow().session.agents.get(&agent_id).and_then(|a| a.incarnation.clone()));
                 let card_key = view::card_key(key, &agent_id, incarnation.as_deref());
-                let n = match (by, mine) {
-                    // The daemon names the claim's command (`answer_id`).
-                    (acd_protocol::ResolvedBy::Inbox, Some(mine)) => Some(view::inbox_answer_notice(mine)),
-                    // An older daemon does not say whose answer it was.
-                    (acd_protocol::ResolvedBy::Inbox, None) => None,
-                    _ => view::resolution_notice(by, reason, message.as_deref()),
+                let n = match owner {
+                    Some(AnswerOwner::Unknown) => Some(notice(view::NOTICE_INBOX_UNKNOWN, NoticeTone::Info)),
+                    Some(owner) => Some(view::inbox_answer_notice(owner == AnswerOwner::ThisInbox)),
+                    None => view::resolution_notice(by, reason, message.as_deref()),
                 };
                 if let Some(n) = n {
-                    inner.notices.insert(card_key, (n, Instant::now() + self.opts.timing.notice_ttl));
+                    let receipt = RequestScope {
+                        machine: key.to_owned(),
+                        instance,
+                        epoch,
+                        resolution: true,
+                        agent: agent_id,
+                        request: request_id,
+                    };
+                    inner.notices.insert(card_key, (n, Instant::now() + self.opts.timing.notice_ttl, Some(receipt)));
                 }
             }
             conn::MachineEvent::Welcomed { .. } | conn::MachineEvent::Ready { .. } => {}
@@ -1247,6 +1307,7 @@ impl Inbox {
                 (
                     notice("Offline. Nothing was sent.", NoticeTone::Warning),
                     Instant::now() + self.opts.timing.notice_ttl,
+                    None,
                 ),
             );
         }

@@ -2741,6 +2741,51 @@ async fn the_daemon_says_whose_answer_it_confirmed() {
     }
 }
 
+#[tokio::test]
+async fn receipt_confirmation_ends_the_submit_even_without_a_result() {
+    let (f, c, ib) = setup().await;
+    ib.pick("m1/a1", ANSWER_REQ, "allow", 1).unwrap();
+    ib.expire_countdowns_for_test();
+    let frame = answer_frame(&f).await;
+    c.send(resolved_by_inbox(Some(&frame["id"]))).await;
+    let mut done = pending_agent();
+    done["pending"] = Value::Null;
+    c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":3,"agent":done})).await;
+    notice_until(&ib, NOTICE_CONFIRMED).await;
+    view_until(&ib, "claim finished", |v| v.cards.iter().any(|c| c.key == "m1/a1" && !c.busy)).await;
+
+    let mut next = pending_agent();
+    next["pending"]["id"] = "r2".into();
+    c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":4,"agent":next})).await;
+    view_until(&ib, "new request", |v| v.cards.iter().any(|c| {
+        c.agent.pending.as_ref().is_some_and(|p| p.id == "r2")
+    })).await;
+    assert_eq!(notice_text(&ib), None);
+}
+
+#[tokio::test]
+async fn receipt_for_a_late_error_never_attaches_to_the_next_request() {
+    let (f, c, ib) = setup().await;
+    ib.pick("m1/a1", ANSWER_REQ, "allow", 1).unwrap();
+    ib.expire_countdowns_for_test();
+    let frame = answer_frame(&f).await;
+    let mut next = pending_agent();
+    next["pending"]["id"] = "r2".into();
+    c.send(serde_json::json!({"type":"agent.updated","epoch":"e1","seq":2,"agent":next})).await;
+    c.send(serde_json::json!({"type":"result","id":frame["id"],"ok":false,"error":{"code":"request_busy","message":"busy"}})).await;
+    view_until(&ib, "next request ready", |v| v.cards.iter().any(|c| {
+        !c.busy && c.agent.pending.as_ref().is_some_and(|p| p.id == "r2")
+    })).await;
+    assert_eq!(notice_text(&ib), None);
+}
+
+#[tokio::test]
+async fn receipt_with_no_local_history_does_not_name_another_inbox() {
+    let (_f, c, ib) = setup().await;
+    c.send(resolved_by_inbox(Some(&Value::String("before-restart".into())))).await;
+    notice_until(&ib, "Answered. Inbox unknown.").await;
+}
+
 /// The daemon's word holds even when this inbox lost its own result.
 #[tokio::test]
 async fn a_lost_result_is_still_confirmed_by_the_daemon() {
