@@ -29,7 +29,8 @@ use independent of Tailscale. Document Tailscale as the supported remote path.
 - [#160](https://github.com/tonibergholm/agent-caller/pull/160) merged
   visible agent directories for Mac and Omarchy request cards. Reordering
   identical prompts and undoing a choice were checked with fixtures.
-  The two-host desktop run is still open.
+  The [two-host offscreen run](#qualification-matrix) also passed. Physical
+  keyboard focus remains open.
 - [Private reporting](../../../SECURITY.md#report-a-problem) is enabled.
   The [contributor guide](../../../CONTRIBUTING.md) covers fixture-only
   and platform checks. This tree includes a [code of conduct](../../../CODE_OF_CONDUCT.md),
@@ -39,6 +40,32 @@ use independent of Tailscale. Document Tailscale as the supported remote path.
 - [Mixed-version checks](../../research/2026-12-12-mixed-versions.md)
   passed for one external option on Linux in both directions between
   v0.9.0, v0.10.0 and 5c1ed9da.
+
+### Qualification matrix
+
+On December 12, [#190](https://github.com/tonibergholm/agent-caller/pull/190)
+merged as [2e819a0c](https://github.com/tonibergholm/agent-caller/commit/2e819a0c).
+Its tree matches `7746ef4e`, which passed both
+[push](https://github.com/tonibergholm/agent-caller/actions/runs/49014753291) and
+[PR](https://github.com/tonibergholm/agent-caller/actions/runs/49014758155) CI.
+The [run notes and executable hashes](https://github.com/tonibergholm/agent-caller/pull/190)
+identify the Linux debug builds from `fa35ead8`. Only Mac voice files and
+documentation changed between that build and `7746ef4e`.
+
+| Scenario | Evidence through #190 | Still required for acceptance |
+|---|---|---|
+| Identical prompts | An older VM prompt appeared above the selected Omarchy card during undo. Escape cancelled Blue. Only Green reached the local producer. The remote prompt stayed pending until a separate Blue answer. Both showed confirmation. | Repeat with real worktrees and physical keyboards on Mac and Omarchy. QtTest sent the keys to an offscreen panel with a simulated shell host. |
+| Agent decisions | Disposable Claude profiles retained unrelated hooks through migration and removal. The [T3 races](#t3-approval-races-with-a-simulated-provider) used a simulated provider. | Exercise real Claude permissions, Codex in herdr, unsupported dialogs and terminal fallback with the daemon stopped. Check all three T3 wait states and linked and unlinked threads. |
+| Recovery | [Linux service races](#linux-evidence-from-the-december-12-branches) exercised both winners and a restart before acknowledgement. | Put the laptop to sleep after sending. Race the terminal and two graphical inboxes. Check both receipt histories after reconnect and daemon restart. |
+| Pairing and upgrades | The VM received confirmation over Tailscale IPv6. Six local socket version pairs acknowledged Green. The v0.9.0 inbox's follow-up to the new daemon sent zero prompts. | Repeat rotation, re-pairing, keyring recovery, mixed versions and rollback on clean accounts with candidate artifacts. |
+| Mac voice and shortcuts | The [Mac job](https://github.com/tonibergholm/agent-caller/actions/runs/49014758155/job/150762219780) exercised overlapping downloads and delayed results after retry with controlled inputs. | Run the [16 live checks](../../research/2026-10-13-voice-model-contract.md) on the signed app. Check real download failure and retry, shortcut registration failure and display removal. |
+| Mobile | CI built the Android APK. [Published platform limits](../../support.md) still apply. | Verify foreground answers on physical devices and the [signed iOS checks](2026-10-07-p1-followups.md#10-triage) for clipboard clearing, Keychain replacement and relaunch. |
+| First use and daily use | No independent trials or candidate days recorded here. | Record both [onboarding trials](#2-make-a-clean-install-diagnosable) and [seven days](#5-ship-a-candidate-and-decide) across two hosts and two inboxes. |
+
+For each candidate run, record the date, build digest, platform and provider
+versions, expected result, observed result and a redacted evidence link.
+For each answer, compare the source's action count with what each inbox
+reported. Record a skipped case and its reason separately from a pass.
 
 ### Linux evidence from the December 12 branches
 
