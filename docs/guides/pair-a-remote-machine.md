@@ -24,8 +24,9 @@ acd://<host>:47800?pin=sha256:<43 characters>#<client token>
   its DNS name, or its first Tailscale address. If the CLI is missing it
   fails with `Tailscale CLI not found` and you pass `--host`.
 - The port is `port` in `config.toml` (default 47800).
-- The **pin** is the SHA-256 of this daemon's TLS certificate. The client
-  connects over TLS 1.3 and refuses any other certificate.
+- The **pin** is the SHA-256 digest of the certificate's DER-encoded
+  SubjectPublicKeyInfo (SPKI). The client connects over TLS 1.3 and
+  refuses a different server key.
 - The part after `#` is the **client token**. The line is a secret: anyone
   with it can answer your agents. `acd pair` says so on stderr.
 
@@ -82,4 +83,6 @@ re-pair until you know why. See [security-for-users.md](security-for-users.md).
 `acd token rotate hook` is separate. It protects the local Claude hooks, not
 paired clients: see [hooks-claude-code-and-codex.md](hooks-claude-code-and-codex.md).
 
-Problems: [troubleshooting.md](troubleshooting.md).
+See the [Linux pairing and recovery check](../research/2026-12-12-linux-pairing.md)
+for the observed service states and [troubleshooting](troubleshooting.md)
+for recovery steps.
