@@ -118,6 +118,75 @@ TestCase {
         return descendants(item).filter(o => o.enabled !== undefined && o.containsMouse !== undefined && o.parent && o.parent.text !== undefined && /^\d\. /.test(o.parent.text));
     }
 
+    function test_collapsed_done_keeps_a_receipt_in_the_keyboard_list_until_expiry() {
+        const c = card("m1/d", "");
+        c.group = c.agent.state = "done";
+        c.agent.pending = null;
+        c.answerable = c.can_reply = false;
+        c.notice = { tone: "info", text: "Answered from another inbox" };
+        const t = make([c], 400);
+        compare(t.panel.doneOpen, false);
+        compare(t.panel.visibleCards[0].key, c.key);
+        verify(descendants(t.panel.cardItemFor(c.key)).some(o => o.visible && o.text === c.notice.text));
+        t.svc.view = view([Object.assign({}, c, { notice: null })]);
+        compare(t.panel.visibleCards.length, 0);
+        compare(t.panel.cardItemFor(c.key), null);
+    }
+
+    function test_reply_survives_notice_expiry_in_collapsed_done() {
+        const c = card("m1/d", "");
+        c.group = c.agent.state = "done";
+        c.agent.pending = null;
+        c.answerable = false;
+        c.notice = { tone: "warning", text: "Not sent" };
+        const t = make([c], 400);
+        t.panel.catcher.textKey("j", 0);
+        t.panel.catcher.textKey("r", 0);
+        compare(t.panel.keyState.replyFor, c.key);
+        t.svc.view = view([Object.assign({}, c, { notice: null })]);
+        compare(t.panel.visibleCards.length, 1);
+        verify(t.panel.cardItemFor(c.key) !== null);
+        t.panel.keyState = Model.selectCard(c.key);
+        compare(t.panel.visibleCards.length, 0);
+    }
+
+    function test_enter_confirms_only_the_armed_card_after_reorder() {
+        const a = card("m1/a", "npm test");
+        const b = card("m2/a", "npm test");
+        b.machine_key = "m2";
+        b.machine_name = "Remote";
+        b.agent.pending.id = a.agent.pending.id;
+        b.agent.pending.revision = 7;
+        for (const c of [a, b]) c.agent.pending.options[0].confirm = true;
+        const t = make([a, b], 700);
+        const keys = t.panel.catcher;
+        keys.forceActiveFocus();
+        keys.moveRequested(0, 1);
+        keys.moveRequested(0, 1);
+        keys.textKey("1", 0);
+        verify(t.panel.keyState.armed);
+        t.svc.view = view([b, a]);
+        compare(t.panel.visibleCards[0].key, b.key);
+        tryVerify(() => t.panel.cardFits(b.key));
+        keyClick(Qt.Key_Space);
+        keyClick(Qt.Key_Return, Qt.ControlModifier);
+        compare(t.svc.sentOf("pick").length, 0);
+        keyClick(Qt.Key_Return);
+        compare(t.svc.sentOf("pick").length, 1);
+        compare(t.svc.sentOf("pick")[0].fields, { card: b.key, request: b.agent.pending.id, revision: 7, option: "allow" });
+        keys.textKey("1", 0);
+        verify(t.panel.keyState.armed);
+        const changed = JSON.parse(JSON.stringify(b));
+        changed.agent.pending.revision++;
+        t.svc.view = view([a, changed]);
+        keyClick(Qt.Key_Enter, Qt.KeypadModifier);
+        compare(t.svc.sentOf("pick").length, 1);
+        keys.textKey("1", 0);
+        keyClick(Qt.Key_Enter, Qt.KeypadModifier);
+        compare(t.svc.sentOf("pick").length, 2);
+        compare(t.svc.sentOf("pick")[1].fields.revision, 8);
+    }
+
     function test_worktree_paths_are_visible_on_identical_prompts() {
         const a = card("m1/a", "npm test");
         const b = card("m1/b", "npm test");
@@ -206,6 +275,68 @@ TestCase {
         const first = t.panel.cardItemFor("m1/a");
         verify(first.y >= flick.contentY - 0.5, "scrolling back shows the first card again");
         verify(t.panel.cardFits("m1/a"));
+    }
+
+    function test_resize_and_revision() {
+        const c = card("m1/a", Array(10).fill("npm test").join("\n"));
+        const t = make([c], 650);
+        const p = t.panel;
+        p.catcher.textKey("j", 0);
+        tryVerify(() => p.cardFits(c.key));
+        p.catcher.textKey("1", 0);
+        compare(t.svc.sentOf("pick").length, 1);
+        p.height = 180;
+        tryVerify(() => p.cardTooTall(p.cardItemFor(c.key)));
+        const next = card(c.key, "one\ntwo\nthree");
+        next.agent.pending.revision = 2;
+        t.svc.view = view([next]);
+        tryVerify(() => p.cardItemFor(c.key).card.agent.pending.revision === 2 && !p.cardFits(c.key));
+        p.catcher.textKey("1", 0);
+        compare(t.svc.sentOf("pick").length, 1);
+        p.height = 650;
+        tryVerify(() => p.cardFits(c.key));
+        p.catcher.textKey("1", 0);
+        compare(t.svc.sentOf("pick").length, 2);
+        compare(t.svc.sentOf("pick")[1].fields.revision, 2);
+    }
+
+    function test_notification_reveals_last_card() {
+        const t = make([card("m1/a", "one"),card("m1/b", "two"),card("m1/c", "three")], 300);
+        const p = t.panel;
+        const flick = flickOf(p);
+        tryVerify(() => flick.contentHeight > flick.height);
+        verify(!p.cardFits("m1/c"));
+        t.host.pendingCard = "m1/c";
+        compare(p.keyState.selected, "m1/c");
+        tryVerify(() => p.cardFits("m1/c"));
+        compare(t.host.pendingCard, "");
+    }
+
+    function test_oversize_typed_answer() {
+        const c = card("m1/text", longDetail());
+        c.agent.pending.kind = "question";
+        c.agent.pending.free_text = true;
+        c.agent.pending.options = [];
+        c.selectable_options = [];
+        c.answerable = false;
+        c.free_text_answerable = true;
+        const t = make([c], 220);
+        const p = t.panel;
+        p.catcher.textKey("j", 0);
+        p.catcher.textKey("t", 0);
+        const item = p.cardItemFor(c.key);
+        tryVerify(() => p.cardTooTall(item));
+        verify(descendants(item).some(o => o.text === Model.TOO_LONG_NOTE && o.visible));
+        const field = descendants(item).find(o => o.placeholderText === "Answer");
+        field.forceActiveFocus();
+        field.text = "Green";
+        keyClick(Qt.Key_Return);
+        compare(p.message, Model.HIDDEN_NOTICE);
+        compare(t.svc.sentOf("answer_text").length, 0);
+        const flick = flickOf(p);
+        verify(flick.contentHeight > flick.height);
+        flick.contentY = flick.contentHeight - flick.height;
+        verify(flick.contentY > 0);
     }
 
     // (d) No label inside a card limits its lines: the permission detail is shown whole.

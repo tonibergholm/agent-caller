@@ -466,7 +466,7 @@ async fn a_tombstoned_key_is_refused_while_the_other_items_still_apply() {
         json!([{"key": "k1", "reason": "resolved"}])
     );
     assert!(
-        rig.agent("alpha").is_none(),
+        rig.agent("alpha").is_some_and(|a| a.state == AgentState::Done && a.pending.is_none()),
         "the refused item opens nothing"
     );
     assert_eq!(rig.request("omega").status, RequestStatus::Open);
@@ -1092,7 +1092,7 @@ async fn a_failed_ack_dropped_in_the_same_call_keeps_its_card_for_the_notice() {
 }
 
 #[tokio::test]
-async fn an_applied_ack_leaves_no_lingering_card() {
+async fn an_applied_ack_keeps_a_done_card_for_the_receipt_even_after_delete() {
     let mut rig = rig().await;
     rig.ok("sup", state(vec![item("k1", "a1", "alpha")])).await;
     let request = rig.request("alpha");
@@ -1103,6 +1103,13 @@ async fn an_applied_ack_leaves_no_lingering_card() {
         .to_owned();
     rig.ok("sup", with_acks(vec![], vec![ack(&id, "applied", None)]))
         .await;
+    assert_eq!(rig.stop("sup").await, 204);
+    let agent = rig.agent("alpha").expect("the receipt needs a card");
+    assert_eq!(agent.state, AgentState::Done);
+    assert!(agent.pending.is_none() && !agent.can_send);
+    assert_eq!(agent.cwd.as_deref(), Some("/work/engine"));
+    rig.advance(15_000);
+    rig.adapter.sweep();
     assert!(rig.agent("alpha").is_none());
 }
 
