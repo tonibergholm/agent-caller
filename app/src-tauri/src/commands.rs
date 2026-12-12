@@ -111,11 +111,11 @@ pub fn open_source<R: Runtime>(window: WebviewWindow<R>, state: State<'_, AppSta
 }
 
 #[tauri::command]
-pub fn set_show_idle<R: Runtime>(window: WebviewWindow<R>, state: State<'_, AppState>, on: bool) {
+pub fn set_show_idle<R: Runtime>(window: WebviewWindow<R>, state: State<'_, AppState>, on: bool) -> Result<(), String> {
     if !allowed(&window, PANEL_OR_SETTINGS) {
-        return;
+        return Err("Not available from this window.".into());
     }
-    core::set_show_idle(&state.inbox, on);
+    core::set_show_idle(&state.inbox, on)
 }
 
 #[tauri::command]
@@ -451,7 +451,7 @@ mod tests {
                 case("cancel_action", json!({"actionId": "a"}), "panel", Ok(json!(false)), Some(Ok(json!(false)))),
                 case("mark_seen", json!({"cardKey": "c"}), "panel", refusal(), unknown_card()),
                 case("open_source", json!({"cardKey": "c"}), "panel", refusal(), unknown_card()),
-                case("set_show_idle", json!({"on": true}), "panel", Ok(Value::Null), done()),
+                case("set_show_idle", json!({"on": true}), "panel", refusal(), done()),
                 case("set_show_subagents", json!({"on": true}), "settings", refusal(), done()),
                 case("set_show_hook_only", json!({"on": true}), "settings", refusal(), done()),
                 case("preview_pairing_from_clipboard", json!({}), "settings", refusal(), None),

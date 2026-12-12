@@ -94,6 +94,16 @@ struct EditLock {
 }
 
 impl EditLock {
+    fn try_lock(&self) -> Result<std::sync::MutexGuard<'_, ()>, String> {
+        match self.lock.try_lock() {
+            Ok(guard) => Ok(guard),
+            Err(std::sync::TryLockError::Poisoned(e)) => Ok(e.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => Err(
+                "Settings are busy. Nothing was hidden. Press Esc to undo a pending action.".into()
+            ),
+        }
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, ()> {
         self.waiting.fetch_add(1, Ordering::SeqCst);
         let guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
@@ -858,31 +868,24 @@ impl Inbox {
         inner.settings = candidate;
         Ok(())
     }
-    /// Shows or hides subagent agents everywhere (cards, counts, tray,
-    /// notifications) and remembers the choice.
+    pub fn set_show_idle(&self, on: bool) -> Result<(), String> {
+        self.update_visibility(on, |s| s.show_idle = on)
+    }
+    /// Shows or hides subagents everywhere (cards, counts, tray, notifications).
     pub fn set_show_subagents(&self, on: bool) -> Result<(), String> {
-        let _edit = self.edits.lock();
-        let mut inner = self.inner.lock().unwrap();
-        let mut candidate = inner.settings.clone();
-        candidate.show_subagents = on;
-        if let Some(path) = &self.opts.settings_path {
-            candidate.save(path).map_err(|e| e.to_string())?;
-        }
-        inner.settings = candidate;
-        for a in drop_hidden_actions(&mut inner) {
-            self.emit(&a, ActionOutcome::NotSent { reason: NotSentReason::Hidden });
-        }
-        drop(inner);
-        self.wake();
-        Ok(())
+        self.update_visibility(on, |s| s.show_subagents = on)
     }
     /// Shows or hides hook-only agents that have no request, and remembers
     /// the choice. A pending request always shows.
     pub fn set_show_hook_only(&self, on: bool) -> Result<(), String> {
-        let _edit = self.edits.lock();
+        self.update_visibility(on, |s| s.show_hook_only = on)
+    }
+    fn update_visibility(&self, show: bool, change: impl FnOnce(&mut Settings)) -> Result<(), String> {
+        // Hiding cancels countdowns. Never queue that decision behind a keyring prompt.
+        let _edit = if show { self.edits.lock() } else { self.edits.try_lock()? };
         let mut inner = self.inner.lock().unwrap();
         let mut candidate = inner.settings.clone();
-        candidate.show_hook_only = on;
+        change(&mut candidate);
         if let Some(path) = &self.opts.settings_path {
             candidate.save(path).map_err(|e| e.to_string())?;
         }
@@ -1628,15 +1631,6 @@ impl Inbox {
             }
         });
         Ok(())
-    }
-    pub fn set_show_idle(&self, on: bool) {
-        let mut inner = self.inner.lock().unwrap();
-        inner.settings.show_idle = on;
-        for a in drop_hidden_actions(&mut inner) {
-            self.emit(&a, ActionOutcome::NotSent { reason: NotSentReason::Hidden });
-        }
-        drop(inner);
-        self.wake();
     }
 }
 /// Cancels the countdown of a card the user just chose to hide (subagents,

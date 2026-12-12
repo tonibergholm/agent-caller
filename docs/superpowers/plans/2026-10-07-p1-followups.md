@@ -34,11 +34,8 @@ marks a decision only the owner can make: those are not accepted residuals.
 - **Relay lock-screen content and handle revocation.** The relay spec's
   lock-screen content rule and stolen push address and handle revocation are
   open (see the spec's review status).
-- **Show idle is not saved.** Persisting it changes shared client behaviour;
-  decide for both clients (see Omarchy).
-- **Pairing a literal non-Tailscale address** says "That is not an acd pairing
-  line" on Omarchy. A specific message needs a new wire code, which is a
-  protocol decision (see Omarchy).
+- **Desktop settings and pairing.** Confirm the proposed shared Show idle
+  preference and the distinct Omarchy pairing error described below.
 
 ## Core, protocol and client
 
@@ -305,22 +302,19 @@ right after a relaunch.
 - **Manual check of the whole-card guard (#80), not done.** The QML checks
   match text and cannot prove wiring. Real proof is the manual Omarchy check
   in the PR body.
-- **Pairing outside Tailscale says the wrong thing.** A pairing line whose
-  literal address is outside Tailscale and loopback is refused at import with
-  `bad_pairing` (`MachineError::NotTailscale` maps to it). Omarchy then shows
-  "That is not an acd pairing line", which is misleading. A specific message
-  needs a new wire code, which is a protocol decision, so it is not added.
-  `acd-inbox` tests pin the mapping.
+- **Pairing outside Tailscale (fixed).** The Omarchy service now returns
+  `not_tailscale` for a refused literal address and `bad_pairing` for
+  malformed input. Older plugins show their generic error for the new
+  code. Older services still return `bad_pairing` in both cases. This is
+  additive on the local inbox socket and leaves `acd/1` unchanged.
 - **Unavailable keyring reads as damaged.** With no Secret Service running at
   prefill, `Cached::Unavailable` maps to `Unreadable`: the chip says "Pair
   again", `acd-inbox status` says the secret is damaged, and re-pairing fails.
   The spec does not define this state.
 - **Unknown write leaves an orphan.** If the write of a new machine's secret
   ends `Unknown`, the keyring item may stay under a UUID no machine uses.
-- **Show idle is not saved.** `Inbox::set_show_idle` changes memory only (the
-  Mac app behaves the same), so the Omarchy toggle resets when the service
-  restarts. Persisting it changes shared client behaviour; decide for both
-  clients.
+- **Show idle (fixed).** The shared client saves the choice with the other
+  visibility settings. A failed save leaves the previous view intact.
 - **Uninstall and a binary install did not write.** Uninstall now keeps the
   binary unless it found its own unit, but an identical binary that was
   already in place is still removed with it.
@@ -414,10 +408,6 @@ Steps 3 and 4 (final review, 2026-10-13):
 
 Open test work:
 
-- **Fixed sleeps in `crates/acd-client/tests/inbox.rs`.** #105 made
-  `repairing_inside_the_undo_window_sends_nothing` wait for the answer; other
-  tests in that file still sleep for fixed times (for example
-  `pick_waits_for_the_undo_then_sends_once`).
 - Task 1: some CLI tests inherit stdout and print throwaway tokens (for
   example `acd init`, `token rotate`); capture the output in the harness.
 - Task 8: the brief's tests for the full event queue, disconnected holds and
@@ -600,16 +590,17 @@ before 1.0.
 
 **Fix before 1.0** (daily use, or wrong output a user would see):
 
-- Omarchy: Show idle is not saved across restarts (decide for both clients).
 - Voice: Download-speech-model gives no progress and does not report a failed
   install; stale voice shortcut after a failed unregister.
-- Pairing a literal non-Tailscale address says "That is not an acd pairing
-  line" on Omarchy. Needs a protocol decision on a new error code.
 - The clipboard clear after pairing (0.8.1), the iOS Keychain class
   replacement, a release build on a device and the Online state right after a
   relaunch: live checks on a device, in the signed-release step.
-- The test items above that wait on fixed sleeps (#105 fixed one; the
-  others in `inbox.rs` remain).
+
+The fixed-sleep item was resolved by 5e31e8f7 and c03dae9b.
+`pick_waits_for_the_undo_then_sends_once` synchronizes with the timer,
+expires the countdown explicitly and waits for the answer. The remaining
+10 ms sleeps in `crates/acd-client/tests/inbox.rs` poll observable conditions
+under timeouts.
 
 **Verify on the 1.0 acceptance run** (implemented, not yet seen live):
 

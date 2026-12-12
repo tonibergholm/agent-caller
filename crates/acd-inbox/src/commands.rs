@@ -169,10 +169,11 @@ fn run_slow(svc: &Arc<Service>, tag: &str, m: &Map<String, Value>) -> Result<Val
             let on = b(m, "on")?;
             match s(m, "what")? {
                 "idle" => ib.set_show_idle(on),
-                "subagents" => ib.set_show_subagents(on).map_err(|_| ErrorCode::SettingsFailed)?,
-                "hook_only" => ib.set_show_hook_only(on).map_err(|_| ErrorCode::SettingsFailed)?,
+                "subagents" => ib.set_show_subagents(on),
+                "hook_only" => ib.set_show_hook_only(on),
                 _ => return Err(ErrorCode::BadRequest),
             }
+            .map_err(|_| ErrorCode::SettingsFailed)?;
             Ok(Value::Null)
         }
         _ => Err(ErrorCode::Unsupported),
@@ -215,7 +216,8 @@ pub fn secret_code(e: &SecretError) -> ErrorCode {
 pub fn machine_error_code(e: &MachineError) -> ErrorCode {
     match e {
         MachineError::UnknownMachine => ErrorCode::UnknownMachine,
-        MachineError::BadPairing | MachineError::NotTailscale => ErrorCode::BadPairing,
+        MachineError::BadPairing => ErrorCode::BadPairing,
+        MachineError::NotTailscale => ErrorCode::NotTailscale,
         MachineError::NotPaired => ErrorCode::NotPaired,
         MachineError::SecretRead(s) | MachineError::SecretWrite(s) | MachineError::SecretDelete(s) => secret_code(s),
         MachineError::Settings(_) => ErrorCode::SettingsFailed,
@@ -227,12 +229,9 @@ pub fn machine_error_code(e: &MachineError) -> ErrorCode {
 mod tests {
     use super::*;
 
-    /// Pins the mapping. `NotTailscale` shares `bad_pairing` because a new
-    /// wire code is a protocol change; Omarchy then shows the generic
-    /// "not an acd pairing line" text (a documented follow-up).
     #[test]
-    fn a_refused_address_is_reported_as_bad_pairing() {
-        assert_eq!(machine_error_code(&MachineError::NotTailscale), ErrorCode::BadPairing);
+    fn a_refused_address_is_distinct_from_a_malformed_line() {
+        assert_eq!(machine_error_code(&MachineError::NotTailscale), ErrorCode::NotTailscale);
         assert_eq!(machine_error_code(&MachineError::BadPairing), ErrorCode::BadPairing);
     }
 }

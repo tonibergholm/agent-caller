@@ -483,6 +483,7 @@ const ERRORS = {
   not_paired: "This machine is not paired. Paste its pairing line.",
   bad_name: "Names are 1 to 64 characters.",
   bad_pairing: "That is not an acd pairing line. Run `acd pair` on the machine and copy its output.",
+  not_tailscale: "That address is not a Tailscale or loopback address. Use the machine's Tailscale name or address.",
   bad_request: UPDATE,
   secret_store_locked: "The keyring is locked. Unlock it and try again.",
   secret_store_timeout: "The keyring is not responding. Press Retry on the machine once it answers.",

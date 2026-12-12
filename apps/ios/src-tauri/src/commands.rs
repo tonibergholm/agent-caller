@@ -61,8 +61,8 @@ pub fn mark_seen(state: State<'_, AppState>, card_key: String) -> Result<(), Str
 }
 
 #[tauri::command]
-pub fn set_show_idle(state: State<'_, AppState>, on: bool) {
-    core::set_show_idle(&state.inbox, on);
+pub fn set_show_idle(state: State<'_, AppState>, on: bool) -> Result<(), String> {
+    core::set_show_idle(&state.inbox, on)
 }
 
 #[tauri::command]
