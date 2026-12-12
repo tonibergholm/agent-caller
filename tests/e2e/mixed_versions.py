@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import stat
 import subprocess
 import tempfile
 import time
@@ -32,9 +33,10 @@ def check(server, client, demo):
             child = subprocess.Popen([binary, command], env=env, stdout=subprocess.PIPE)
             stack.callback(stop, child)
             deadline = time.monotonic() + 10
-            while ready and not ready.is_socket():
+            # Both services bind before chmod. The demo requires a private socket.
+            while ready and not (ready.is_socket() and stat.S_IMODE(ready.stat().st_mode) == 0o600):
                 if child.poll() is not None or time.monotonic() > deadline:
-                    raise RuntimeError(f"{command} did not create {ready.name}")
+                    raise RuntimeError(f"{command} did not prepare {ready.name} with mode 0600")
                 time.sleep(0.05)
             return child
 
