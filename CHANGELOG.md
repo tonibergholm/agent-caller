@@ -22,11 +22,25 @@ config and the `acd/1` protocol may change without a major version bump.
   the receipt when a new request replaces the old one.
   A resolved prompt immediately stops accepting answers even if the next
   agent update is delayed.
+- Mac and Omarchy keep temporary receipts and open replies visible when
+  Done is collapsed. Upgrade `acd` as well as the inbox to keep confirmed
+  [producer receipts](docs/research/2026-12-12-producer-receipts.md#upgrade-order-over-tailscale-ipv6)
+  visible after the producer finishes.
+- T3 cards show the newest task waiting for input. When a thread link
+  is incomplete, the Mac inbox explains how to find the task in T3.
+- Mac voice settings show speech model downloads and let you retry after
+  a failure. Shortcuts left over from an earlier registration are ignored.
+- In Omarchy, Enter confirms the armed choice even when the shell handles
+  keyboard activation.
 
 ### Changed
 
 - Mac and Omarchy request cards show the agent's directory when available,
   even when two worktrees share a project name.
+- The inbox remembers **Show idle** across restarts. If another settings
+  change prevents hiding cards, use the countdown to cancel a pending answer.
+- Inboxes explain how to recover from incompatible versions and ask you to
+  verify a changed server identity on the host before pairing again.
 
 ## [0.10.0] - 2026-12-11
 
