@@ -28,7 +28,7 @@ tracing-subscriber.workspace = true
 [target.'cfg(target_os = "linux")'.dependencies]
 futures-util.workspace = true
 secret-service = { version = "5.2.0", features = ["rt-tokio-crypto-rust"] }
-zbus = { version = "5.19.0", default-features = false, features = ["tokio"] }
+zbus = { version = "6.6.0", default-features = false, features = ["tokio"] }
 
 [dev-dependencies]
 log = "0.4.34"
