@@ -16,8 +16,10 @@ the [unreleased changelog](../CHANGELOG.md) before they ship.
 | [Push](push.md) | Optional relay and daemon support | No first-party device registration. |
 
 Upgrade the daemon and inboxes together, including the Omarchy plugin.
-Older clients cannot answer on v0.10.0 because answers need a request
-revision. Keep the original terminal available during upgrades. Check
+The v0.10.0 daemon refuses answers without a request revision. The
+v0.9.0 inbox [passed an option-answer check](research/2026-12-12-mixed-versions.md),
+but cannot send the agent incarnation required for some follow-ups.
+Keep the original terminal available during upgrades. Check
 [troubleshooting](guides/troubleshooting.md) for a disconnected or
 incompatible peer.
 

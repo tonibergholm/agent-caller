@@ -28,8 +28,8 @@ config and the `acd/1` protocol may change without a major version bump.
 
 ## [0.10.0] - 2026-12-11
 
-Update `acd`, the Mac app, `acd-inbox` and the Omarchy plugin together: an
-older client cannot answer requests on a 0.10.0 daemon (see Security).
+Update `acd`, the Mac app, `acd-inbox` and the Omarchy plugin together.
+Compatibility depends on the fields sent with each action (see Security).
 
 ### Added
 
@@ -114,10 +114,9 @@ Fixes from the 2026-11-20 security audit.
   run as another user on loopback is now refused.
 - `request.answer` must carry the request revision (`bad_request` without
   it). `agent.send` must carry the agent's `incarnation` when the agent has
-  one, and is refused while the agent's screen shows a dialog. Neither has a
-  capability flag: update the apps, `acd-inbox` and the Omarchy plugin
-  together with the daemon, or older clients cannot answer requests or reply
-  to herdr agents.
+  one, and is refused while the agent's screen shows a dialog. The daemon
+  advertises `answer.revision`. The 0.9.0 inbox already sends revisions
+  when advertised, but cannot echo an agent incarnation for follow-ups.
 - Every loopback address counts as one source for the pre-auth limits.
 - Clients clean control and bidi characters from peer text, and treat an allow
   option whose label does not start with an approval word as unanswerable.

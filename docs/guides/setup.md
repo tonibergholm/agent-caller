@@ -73,7 +73,7 @@ lines and screenshots private.
 | Degraded source | Read the local source message. Check `acd hooks status`, the herdr session or the T3 server and token as appropriate. Disabled and unconfigured sources can be intentional. |
 | Waiting for input without a request | Continue in the source app. For T3 use **Open in T3** when available. |
 | Read-only hook request | Answer in the terminal. Check the agent runs in a matching herdr pane. Multi-select and multi-question prompts stay read-only even with a match. |
-| Incompatible protocol | Upgrade the daemon and inbox together, restart the service and reconnect. Pre-0.10 clients cannot answer on a 0.10 daemon. Reinstall legacy Claude hooks and start fresh sessions. |
+| Incompatible protocol | Upgrade the daemon and inbox together, restart the service and reconnect. A 0.10 daemon refuses answers without revisions and follow-ups missing a published agent incarnation. Reinstall legacy Claude hooks and start fresh sessions. |
 | Identity changed | Verify the reason on the host before pairing again. After a known certificate rotation, remove the machine and add a fresh pairing line. |
 
 Removing a machine from one inbox leaves other clients authorized. For a

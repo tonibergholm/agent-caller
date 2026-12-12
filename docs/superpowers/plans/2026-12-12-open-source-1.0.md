@@ -26,19 +26,26 @@ use independent of Tailscale. Document Tailscale as the supported remote path.
 - [#159](https://github.com/tonibergholm/agent-caller/pull/159) merged
   `acd demo`, `acd status --redacted` and the [setup recipes](../../guides/setup.md).
   Independent onboarding trials remain open.
+- [#160](https://github.com/tonibergholm/agent-caller/pull/160) merged
+  visible agent directories for Mac and Omarchy request cards. Reordering
+  identical prompts and undoing a choice were checked with fixtures.
+  The two-host desktop run is still open.
 - [Private reporting](../../../SECURITY.md#report-a-problem) is enabled.
   The [contributor guide](../../../CONTRIBUTING.md) covers fixture-only
   and platform checks. This tree includes a [code of conduct](../../../CODE_OF_CONDUCT.md),
   [issue forms](../../../.github/ISSUE_TEMPLATE), a [PR checklist](../../../.github/pull_request_template.md)
   and the [support table and upgrade window](../../support.md).
   The October roadmap now archives the December dependency batch.
+- [Mixed-version checks](../../research/2026-12-12-mixed-versions.md)
+  passed for one external option on Linux in both directions between
+  v0.9.0, v0.10.0 and 5c1ed9da. Follow-ups and remote clients remain open.
 
 ## What existed at the baseline and what evidence was missing
 
 | Area | Implemented | Gap to close |
 |---|---|---|
 | Agents | [Claude and Codex hooks](../../guides/hooks-claude-code-and-codex.md), [herdr and T3](../../guides/herdr-and-t3.md). Claude permissions can use a held hook. Codex replies and Claude questions need a matching herdr dialog. T3 has structured replies. | Make these distinctions visible before setup and on each read-only card. Verify T3 input waits and deep links live. Keep multi-select and multi-question read-only. |
-| Decisions | The [card](../../../app/src/components/Card.svelte) has machine and project labels, exact command evidence when supplied, and a working directory when matched. [T3](../../../crates/acd-adapters/src/t3/map.rs) can indicate an input wait without a request. | Two worktrees can share a project label. Show the distinguishing path without hover when known. Never infer a branch, environment or evidence from a hostname. |
+| Decisions | The [card](../../../app/src/components/Card.svelte) had machine and project labels and matched command evidence. [T3](../../../crates/acd-adapters/src/t3/map.rs) could indicate an input wait without a request. | Two worktrees could share a project label. #160 made the supplied agent directory visible without hover. Never infer a branch, environment or evidence from a hostname. |
 | Delivery | The client retained recent answer IDs in memory. | The [baseline record](https://github.com/tonibergholm/agent-caller/blob/662b3dd8/docs/superpowers/plans/2026-10-07-p1-followups.md#delivery-attribution) described lost results overwriting confirmation and mistaken attribution after restart. Both were fixed in #158. |
 | Connections | [Pairing](../../../crates/acd/src/pair.rs) uses a pinned certificate and a shared client token. [Rotation](../../guides/security-for-users.md) disconnects all clients. | Document recovery at pairing time. Removing a machine on one client does not revoke a lost device. Individual device revocation needs a separate design. |
 | Extensibility | The [local producer API](../../../crates/acd-adapters/src/external/mod.rs) supported leases, queued answers and acknowledgements. | The missing [source table entry](../../../README.md#what-it-does) and [runnable example](../../../crates/acd/src/demo.rs) shipped on main in #159. |
@@ -120,9 +127,9 @@ on PRs and live provider cases for release candidates.
 - Follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Name
   supported CLI flags, config, pairing format and [acd/1](../../../crates/acd-protocol/PROTOCOL.md).
   Keep the producer API explicitly experimental until its lifecycle is documented.
-- Test the current and preceding supported client and daemon in both
-  directions. The [0.10.0 change](../../../CHANGELOG.md) requires coordinated
-  upgrades. Document that boundary. The [schema](../../../crates/acd-protocol/schema/client.schema.json)
+- Repeat the mixed-version checks on candidate artifacts and include
+  follow-ups and remote clients. Keep the [upgrade boundary](../../support.md)
+  explicit. The [schema](../../../crates/acd-protocol/schema/client.schema.json)
   can parse an omitted revision while the modern daemon rejects that
   answer. Test capability rules alongside schema examples. Show an upgrade
   hint instead of offering a known-incompatible action. Never weaken request binding.
