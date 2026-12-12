@@ -32,7 +32,8 @@ the same daemon. The protocol is in
 > as a pre-release. The macOS binaries are ad-hoc signed, and the Mac app is
 > not notarized, so macOS asks you to confirm its first launch. The Linux
 > binaries are unsigned. From 0.10.0, every release file carries a GitHub
-> build attestation, which `scripts/install.sh` checks when `gh` is installed.
+> build attestation, which `scripts/install.sh` checks when `gh` is installed and
+> signed in.
 > Windows and Android are not supported yet. See [docs/release.md](docs/release.md). You can also
 > build from source.
 > Expect breaking changes to the config and protocol before 1.0.

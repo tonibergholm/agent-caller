@@ -54,8 +54,8 @@ enabled = true
 extra_sockets = ["/path/to/herdr.sock"]
 ```
 
-On herdr 0.9.5 and later, follow-ups go to the agent's herdr name, so herdr
-refuses one that would reach a replaced agent.
+On herdr 0.9.5 and later, follow-ups go to the agent's herdr name when it has
+one, so herdr refuses one that would reach a replaced agent.
 
 A socket that is not owned by you or can be changed by others is refused
 (a warning in the daemon log). Source status, in `acd status`: `unconfigured`

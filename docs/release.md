@@ -97,8 +97,16 @@ Notes on the choices:
    re-run instead of editing the draft.
 8. Review the draft: the asset list, the checksums and the notes. Download
    its assets into an empty folder and run the installer against them with
-   `gh` signed in (2.102.0 or later), without the skip: it must print
-   `Provenance OK`. Then publish it from the GitHub release page, or with
+   `gh` signed in (2.102.0 or later) and without the skip. It must print
+   `Provenance OK`:
+
+   ```sh
+   sh scripts/install.sh --version X.Y.Z --from-dir /path/to/draft \
+     --bin-dir "$(mktemp -d)"
+   ```
+
+   The throwaway `--bin-dir` keeps your installed `acd`; a throwaway `HOME`
+   would sign `gh` out and skip the check. Then publish it from the GitHub release page, or with
    `gh release edit vX.Y.Z --draft=false`. Keep the pre-release flag.
 9. Install from the published release on a Mac and on a Linux machine.
 
