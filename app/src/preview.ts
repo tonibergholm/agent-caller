@@ -32,6 +32,8 @@ function mk(key: string, machineIn: string, over: Partial<CardView>, agent: Part
   return c;
 }
 
+const command = "cargo test --workspace --locked";
+const rule = `Bash(${command})`;
 const bash = mk("a", "local", { answerable: true, selectable_options: ["allow", "deny", "always"] }, {
   title: "Fix the failing build",
   cwd: "/Users/dev/agent-caller",
@@ -40,8 +42,12 @@ const bash = mk("a", "local", { answerable: true, selectable_options: ["allow", 
     ...card().agent.pending!,
     id: "r1",
     title: "Bash",
-    detail: "$ cargo test --workspace --locked\n> && cargo clippy --workspace -- -D warnings\n\"timeout\": 120000",
-    options: card().agent.pending!.options.filter((o) => o.id !== "weird"),
+    detail: `$ ${command}\n"timeout": 120000`,
+    options: [
+      { id: "allow", label: "Yes", description: null, effect: "allow" },
+      { id: "always", label: "Yes, always", description: rule, effect: "allow_always" },
+      { id: "deny", label: "No", description: null, effect: "deny" },
+    ],
     opened_at: ago(12),
   },
 });
@@ -127,7 +133,7 @@ let v: InboxView = view({ machines, cards, hidden_idle: 2 });
 
 if (scene === "undo") {
   const c = cards[0];
-  v = { ...v, cards: [{ ...c, selectable_options: c.selectable_options, action: { id: "a1", card_key: c.key, label: "Yes, always", detail: "Bash(cargo test --workspace --locked)", fires_at_ms: now + 7300 /* headless shots run ~6 s of virtual time */ } }, ...cards.slice(1)] };
+  v = { ...v, cards: [{ ...c, selectable_options: c.selectable_options, action: { id: "a1", card_key: c.key, label: "Yes, always", detail: rule, fires_at_ms: now + 7300 /* headless shots run ~6 s of virtual time */ } }, ...cards.slice(1)] };
 }
 if (scene === "subagent") {
   const sub = mk("sa", "local", { answerable: true, selectable_options: ["allow", "deny"] }, {

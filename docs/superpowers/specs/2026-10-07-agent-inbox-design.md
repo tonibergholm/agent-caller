@@ -1285,7 +1285,11 @@ task with `needsUserAction: true` takes precedence: the thread maps to
 description (PROTOCOL.md §6.2), and it counts as needing the user for
 visibility. Read from T3 Code's shell schema (`pendingBackgroundTasks[]`:
 `taskId`, `kind`, `description`, `command`, `awaited`, `needsUserAction`,
-`needsUserActionAt`), 2026-12-11; not yet seen on a live thread.
+`needsUserActionAt`), 2026-12-11. For multiple flagged tasks, use the
+latest `needsUserActionAt` and break ties by greatest `taskId`. Missing
+timestamps sort before supplied ones. This follows `subagentUserWait`
+in T3 Nightly 0.1.16-nightly.20261212.6093. Verified against the installed
+server code and fixtures only.
 
 **Contract.**
 
