@@ -35,7 +35,8 @@ connections for `acd` if the firewall asks.
 
 ## On your machine
 
-- **Mac app:** copy the line, open settings, click **Add from clipboard**.
+- **Mac app:** copy the line, open settings, click **Add from clipboard**,
+  check the address and certificate pin it shows, then click **Add machine**.
 - **Omarchy:** paste the line into the panel's settings and press Add.
 - **iOS and Android:** see [ios-and-android.md](ios-and-android.md).
 

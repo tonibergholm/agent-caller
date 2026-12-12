@@ -66,7 +66,8 @@ Code and Codex. herdr and T3 Code: [herdr-and-t3.md](herdr-and-t3.md).
 ## 4. Pair another machine (optional)
 
 See [pair-a-remote-machine.md](pair-a-remote-machine.md). In the app, open
-settings and click **Add from clipboard**. The app keeps the remote token in
+settings and click **Add from clipboard**. Check the address and certificate
+pin it shows, then click **Add machine**. The app keeps the remote token in
 the Keychain.
 
 ## 5. Voice (optional)
@@ -84,6 +85,10 @@ for the hold key).
 - Only English. A recording stops at 60 seconds.
 - A spoken answer uses the same path as a typed one, with the 2-second undo.
   Some answers (for example "yes always") are confirmed on the HUD first.
+- Replies such as "read it" are spoken. Choose the voice and speed in
+  settings. **Speak an alert when an agent needs you** is off by default.
+  Speech stops on **Stop**, Esc, the hold key, a screen lock, or when voice
+  is turned off.
 
 If the hold key does nothing, check System Settings → Privacy & Security →
 Input Monitoring. The toggle shortcut does not need it.

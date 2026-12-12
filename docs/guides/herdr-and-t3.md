@@ -32,6 +32,15 @@ acd's screen check and its keystroke. acd never retries. The card then says
 Follow-ups go through herdr or T3. An agent acd sees only through hooks cannot
 receive one.
 
+A `Bash` permission card from the Claude or Codex hooks shows the command
+with the directory it runs in.
+
+For T3 threads, the Mac card has **Open in T3** (`O`), which opens the
+thread in T3. A T3 thread whose background task needs you (for example a
+sign-in) shows **Waiting on you** with the reason and **Continue in T3**
+instead of options, and the Mac app sends a notification, "<agent> on
+<machine>: Waiting on you". The reason stays on the card.
+
 ## herdr
 
 Needs herdr 0.9.3 or newer (below 0.10). No setup. acd looks for
@@ -44,6 +53,9 @@ sockets in `config.toml`:
 enabled = true
 extra_sockets = ["/path/to/herdr.sock"]
 ```
+
+On herdr 0.9.5 and later, follow-ups go to the agent's herdr name when it has
+one, so herdr refuses one that would reach a replaced agent.
 
 A socket that is not owned by you or can be changed by others is refused
 (a warning in the daemon log). Source status, in `acd status`: `unconfigured`

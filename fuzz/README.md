@@ -15,6 +15,12 @@ and CI does not run it.
 | `inbox_protocol` | views built from arbitrary cards, encoded under an arbitrary limit; raw bytes through `read_line` | a line is one JSON object under the limit; Needs-you cards are never left out; a card shown answerable shows exactly the request it was given; omitted counts add up; `read_line` never returns an over-long line or invents bytes |
 | `text_rules` | any text | `has_forbidden_chars` is exactly "any forbidden character"; the prompt check agrees with it; cleaning and caps are bounded and idempotent; log redaction masks a secret after a known indicator |
 
+The campaign of 2026-11-04 added eleven more: `hook_question`, `idem_table`,
+`notify_gate`, `registry_keys` and the `relay_*` targets for `acd-relay`
+(`fuzz/fuzz_targets/`, one file each, described in its header).
+Their runs are in
+[the fuzz campaign record](../docs/research/2026-11-04-fuzz-campaign.md).
+
 Helpers that act as independent oracles (the inverse of the detail escaping,
 the hostname rule, the hidden-character set) are in `src/lib.rs`.
 

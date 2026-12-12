@@ -51,8 +51,9 @@ machines connected by Tailscale.
   over plain `ws://` to a Tailscale address, and 100.64.0.0/10 is also
   carrier-grade NAT, so check `t3.url`. See the
   [known gaps](docs/superpowers/plans/2026-10-07-p1-followups.md).
-- **Out of scope:** a compromised machine, account or tailnet. Windows and
-  Android are type-checked only.
+- **Out of scope:** a compromised machine, account or tailnet. Windows is
+  type-checked only. The Android shell is built and started in CI, but has
+  not paired or answered on a device.
 
 Reviews: [core](docs/research/2026-11-03-security-review-core.md),
 [local](docs/research/2026-11-03-security-review-local.md),

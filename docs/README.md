@@ -13,13 +13,25 @@ lists. Research files are dated evidence.
 - [Known gaps](superpowers/plans/2026-10-07-p1-followups.md): open items by area, owner decisions, 1.0 triage.
 - [Threat model and reporting](../SECURITY.md).
 
+## User guides (`guides/`)
+
+- [Install and pair on a Mac](guides/install-and-pair-mac.md)
+- [Pair a remote machine over Tailscale](guides/pair-a-remote-machine.md)
+- [Install on Omarchy (Linux)](guides/install-omarchy.md)
+- [iOS and Android](guides/ios-and-android.md)
+- [Claude Code and Codex hooks](guides/hooks-claude-code-and-codex.md)
+- [herdr and T3 Code](guides/herdr-and-t3.md)
+- [Security for users](guides/security-for-users.md)
+- [Troubleshooting](guides/troubleshooting.md)
+
 ## Specs (`superpowers/specs/`)
 
 - [Agent inbox v1](superpowers/specs/2026-10-07-agent-inbox-design.md): the design and review decisions.
 - [Voice control](superpowers/specs/2026-10-11-voice-design.md): spoken commands on macOS.
 - [Omarchy inbox](superpowers/specs/2026-10-12-omarchy-inbox-design.md): `acd-inbox` and the shell plugin.
 - [External source](superpowers/specs/2026-10-13-external-source-design.md): local programs publish cards.
-- [Relay and push](superpowers/specs/2026-11-03-relay-push-design.md): wake-up relay design, reviewed, not built on main.
+- [Relay and push](superpowers/specs/2026-11-03-relay-push-design.md): wake-up relay design. `crates/acd-relay` and the acd wake sender are on main; see [push.md](push.md).
+- [Linux voice backend](superpowers/specs/2026-11-04-linux-voice-design.md): design draft for the Omarchy side; the owner decisions in its section 1 are open.
 
 ## Plans (`superpowers/plans/`, historical)
 
@@ -60,10 +72,23 @@ Reviews and feasibility:
 - [Security review: local attack surface](research/2026-11-03-security-review-local.md)
 - [Windows and Android feasibility](research/2026-11-03-windows-android-feasibility.md)
 - [Red team against a running acd](research/2026-11-04-red-team-acd.md): attack table, two findings, hour-long soak.
+- [Red team against a running acd-relay](research/2026-11-04-red-team-relay.md)
+- [Security review: voice, Mac app, app-core, iOS, frontend](research/2026-11-04-security-review-apps-voice.md)
+- [Linux voice backend](research/2026-11-04-linux-voice-backend.md)
+- [Fuzz campaign](research/2026-11-04-fuzz-campaign.md)
+- [Mutation testing](research/2026-11-04-mutation-testing.md)
+- [Load and soak](research/2026-11-04-soak-load.md)
+- [Bug hunt](research/2026-11-05-bug-hunt.md)
+- [Coverage-driven security tests](research/2026-11-05-coverage.md)
+- [User guides validation](research/2026-11-05-user-guides-validation.md)
+- [herdr agent names as prompt targets](research/2026-11-20-herdr-name-target.md)
 
 ## Release and platforms
 
 - [Releases](release.md): cutting a release, secrets, what the binaries mean.
+- [Linux packaging](packaging.md): Arch packages and the Linux release workflow.
+- [Android](android.md): the Android shell, how it is built and what has run.
+- [Wake pushes](push.md): the acd side of the relay.
 - [Windows](windows.md): client groundwork, type-checked only, with the owner's checklist.
 - [Screenshots](images/README.md): how the README images are made.
 - [Obsidian Cockpit](design/obsidian-cockpit.md): the visual language.

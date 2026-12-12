@@ -31,7 +31,10 @@ the same daemon. The protocol is in
 > [GitHub Releases](https://github.com/tonibergholm/agent-caller/releases)
 > as a pre-release. The macOS binaries are ad-hoc signed, and the Mac app is
 > not notarized, so macOS asks you to confirm its first launch. The Linux
-> binaries are unsigned. Windows and Android are not supported yet. See [docs/release.md](docs/release.md). You can also
+> binaries are unsigned. From 0.10.0, every release file carries a GitHub
+> build attestation, which `scripts/install.sh` checks when `gh` is installed and
+> signed in.
+> Windows and Android are not supported yet. See [docs/release.md](docs/release.md). You can also
 > build from source.
 > Expect breaking changes to the config and protocol before 1.0.
 
@@ -53,7 +56,16 @@ preview. These screenshots contain fixture data, not live sessions.
   subagent threads and agents known only through hooks.
 - Sends free-text follow-ups to idle or finished agents.
 - Offers "Yes, always" for Claude `Bash` permissions, showing the exact
-  rule it will save.
+  rule it will save. A `Bash` card shows the command with the directory it
+  runs in.
+- Says whether an answer landed: "Sent. Waiting for the agent to confirm.",
+  then "Answer confirmed", "Answered from another inbox" or "Not
+  confirmed. Check the terminal."
+- For T3 threads, opens the thread in T3 from the Mac card ("Open in T3",
+  `O`), and shows a thread that waits on you without a request (for
+  example a background task that needs a sign-in), with a desktop
+  notification. `acd status` and the Mac panel warn a week before the T3
+  token expires.
 - Shows any other agent that herdr detects, with its state and a screen
   preview when it is blocked. These agents are read-only.
 - Reaches remote machines over Tailscale, with a pinned TLS certificate
@@ -101,10 +113,12 @@ rules are fixed:
   certificate. Tokens are 32 random bytes in owner-only files and never
   reach the logs.
 
-Known limit: Claude's HTTP hooks cannot authenticate the daemon, so
-another local user who binds the hook port while acd is stopped could
-answer a Claude permission. v1 targets a personal, trusted machine. See
-spec §9, "Hook endpoint trust", for details.
+Known limit: Claude HTTP hooks from installs before 0.10.0 cannot
+authenticate the daemon, so another local user who binds the hook port
+while acd is stopped could answer a Claude permission. `acd hooks install
+claude` replaces them with the socket hook, which checks the socket's
+owner, and `acd status` warns while any remain. v1 targets a personal,
+trusted machine. See spec §9, "Hook endpoint trust", for details.
 
 ## Requirements
 
@@ -171,7 +185,10 @@ acd hooks status
 ```
 
 Start new agent sessions afterwards. Running Claude sessions keep the
-hook config they started with. `acd hooks uninstall claude` and
+hook config they started with. On a machine that had Claude hooks before
+0.10.0, run `acd hooks install claude` again: it replaces the old HTTP
+hook entries, which held the hook token, with the socket hook. `acd status`
+warns while any remain. `acd hooks uninstall claude` and
 `acd hooks uninstall codex` remove the entries acd manages and leaves your other hooks alone. Codex may ask
 you to review the hooks the first time it runs them.
 
@@ -356,7 +373,7 @@ directory.
 | `machine_name` | Name shown in the app | host name |
 | `port` | `acd/1` WebSocket port | 47800 |
 | `listen` | Addresses to bind: loopback and the machine's own Tailscale addresses only | `["loopback", "tailscale"]` |
-| `hook_port` | Claude hook listener on `127.0.0.1`. Do not change it after installing hooks. | random in a config created by `acd init`, 47801 when the key is absent |
+| `hook_port` | Listener on `127.0.0.1` for the Claude HTTP hooks of installs before 0.10.0, kept for sessions that still use them. Do not change it after installing hooks. | random in a config created by `acd init`, 47801 when the key is absent |
 | `allowed_origins` | Browser origins allowed to connect | none |
 | `claude.permission_hold` | Seconds to hold a Claude permission hook | 3600 |
 | `ignored_entrypoints` | Claude entry points to ignore | `["sdk-ts"]` |
@@ -386,12 +403,15 @@ Other commands:
 | `crates/acd-inbox` | The Omarchy `acd-inbox` service and installer |
 | `crates/acd-securefs` | Owner-only file access |
 | `crates/acd` | The `acd` binary: daemon, CLI, hook shim, service install |
+| `crates/acd-relay` | Wake-up relay for phone pushes ([docs/push.md](docs/push.md)) |
 | `app/` | Svelte frontend and Tauri backend (`app/src-tauri`), including the Swift speech bridge |
 | `apps/ios/` | iOS shell (foreground inbox), its own Cargo workspace |
+| `apps/android/` | Android shell (foreground inbox, Rust + JNI + a Java activity), its own Cargo workspace ([docs/android.md](docs/android.md)) |
 | `clients/omarchy/` | Omarchy shell plugin (Quickshell QML) |
 | `tests/` | Recorded fixtures, the live end-to-end harness and the red-team reproducers |
 | `scripts/` | Install, version check, release notes and the Windows/Android type-check |
-| `docs/` | Design spec, plans, research and live check records: start at [docs/README.md](docs/README.md) |
+| `fuzz/` | cargo-fuzz targets for the parsers that read untrusted bytes |
+| `docs/` | User guides, design spec, plans, research and live check records: start at [docs/README.md](docs/README.md) |
 
 The design spec,
 [`docs/superpowers/specs/2026-10-07-agent-inbox-design.md`](docs/superpowers/specs/2026-10-07-agent-inbox-design.md),
@@ -411,7 +431,9 @@ cd app && npm ci && npm run verify   # macOS only
 ```
 
 CI runs the workspace on Ubuntu and macOS, the Windows and Android
-type-check (`just portability-check`) on Ubuntu, and the app on macOS.
+type-check (`just portability-check`) on Ubuntu, the Android shell's tests
+with a debug APK started on an emulator (`android-apk`), and the app on
+macOS.
 
 To preview the UI with sample data, run `npm ci` and `npm run dev` in
 `app/`, then open `/preview.html?scene=main` or
@@ -432,9 +454,12 @@ it, and the workspace is not run through `cargo fmt` yet.
 
 Voice on Linux and Windows, push notifications (the iOS client
 is foreground only), a self-hosted relay, starting new agents, transcript
-browsing, multi-select answers, an Android client, and a Windows desktop
-client. The client crates are type-checked for Windows and Android, nothing
-more; see [docs/windows.md](docs/windows.md). The protocol advertises
+browsing, multi-select answers, a released Android app, and a Windows desktop
+client. The Android shell in `apps/android` builds and starts on an emulator
+and an Android 14 tablet, but is not in the release files and has not
+answered a request on a device; see [docs/android.md](docs/android.md). The
+client crates are type-checked for Windows, nothing more; see
+[docs/windows.md](docs/windows.md). The protocol advertises
 `capabilities` so these can arrive without breaking clients.
 
 ## License
