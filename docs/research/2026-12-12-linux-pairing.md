@@ -94,10 +94,38 @@ The producer was always `acd demo` from 063070b7 because the published
 version lacks that command. This tests a development upgrade, not a
 packaged 1.0 candidate or a systemd service upgrade.
 
+## Two Linux hosts over Tailscale
+
+A separate run on 12 December used an Omarchy host (Linux
+`7.3.6-arch1-4-t2`, Tailscale 1.104.7) and a Linux VM
+(`7.0.0-1021-gcp`, Tailscale 1.106.5). Both were x86-64.
+The VM ran a local daemon and inbox in a Debian 12.15 container with
+a private session bus and disposable keyring. The Omarchy daemon
+listened on its Tailscale IPv4 address. Both used temporary homes
+with herdr and T3 disabled. No hooks were installed.
+
+The binaries reported 0.10.0 but came from a locked development build
+of integration tree `40044c2002f6a1567a40aaefd3d6cbc81dfc0799`.
+It combined `fa07ec96` with #161 `aa543598`, #176 `b165967a`,
+#181 `7dc32c37`, #182 `dfb36af1`, #183 `f57c6afc`, #184 `2eaa3bc3`,
+#185 `379cf761`, #186 `a9b47bf2` and #187 `b3b89972`.
+
+- Both copies of `acd` had SHA-256 `778e0245982698477a87da4c04f9a9062a701264046d664510c3ed87826ed006`.
+- The VM's `acd-inbox` had SHA-256 `5d86a9efe5c7ea3ffcce6e3fdc15271e78cefef96ebfb2931bd9306f60cd1185`.
+
+1. Import the remote pairing line into the VM inbox service. The
+   remote machine came online. Run `acd demo` on both hosts.
+2. With both identical questions visible in the service snapshot,
+   pick Blue remotely and cancel by action ID. Cancellation succeeded.
+   Pick Blue locally. The local demo acknowledged Blue and the remote
+   question remained answerable.
+3. Pick Green on the original remote card using its request ID and
+   revision. The Omarchy demo received Green, its daemon accepted the
+   acknowledgement and the VM inbox showed “Answer confirmed”.
+
 ## Still open
 
-This run exercised one inbox service and two daemon processes on the
-same kernel. It did not exercise the graphical panel, keyboard focus,
-sleep, a locked keyring, actual Tailscale routing, a terminal race or
-live providers. Repeat on separate hosts with candidate artifacts before
-claiming those paths work.
+The cross-host run covered the service and demo producer. Repeat with
+candidate artifacts, graphical panels, keyboard focus, sleep, keyring
+unlock, a terminal race and live providers. Rotation and rollback above
+ran on loopback only.
