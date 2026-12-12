@@ -402,8 +402,8 @@ Steps 3 and 4 (final review, 2026-10-13):
   selecting with the keyboard; noted, not changed.
 - Run-to-run: the 19/20 and 19/20 phrase result is two runs on one Mac, small
   sets, typed text.
-- The 16-item live check on the signed app has not been run
-  ([list](../../research/2026-10-13-voice-model-contract.md)).
+- The signed app still needs [voice checks 1–16 and 8a](../../research/2026-10-13-voice-model-contract.md#live-checks-voice-steps-3-and-4-plan-task-12).
+  In 8a, one Escape must stop speech and cancel the pending answer without sending it.
 
 ## Tests, flakes and the harness
 
@@ -613,7 +613,7 @@ under timeouts.
   `project.removed` payloads, rotating `Tip:` lines, Codex free text for
   providers other than Claude.
 - Hotkey failed-registration path and panel frame after an unplugged display.
-- The voice 16-item live check; the manual Omarchy whole-card check (#80).
+- Voice checks 1–16 and 8a, plus the manual Omarchy whole-card check (#80).
 
 **After 1.0** (design work, upstream, or rare):
 
