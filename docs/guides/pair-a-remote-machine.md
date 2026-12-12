@@ -21,9 +21,14 @@ acd://<host>:47800?pin=sha256:<43 characters>#<client token>
 
 - `acd` asks the Tailscale CLI for this machine's DNS name
   (`tailscale status --json`) and falls back to its first Tailscale address.
-  If the CLI is missing or the name doesn't resolve on the inbox machine,
-  run `acd pair --host 100.101.102.103`, replacing the example address
-  with the remote machine's Tailscale IP.
+  If the CLI was missing when `acd` started, the default configuration
+  listens only on loopback. Restore the CLI on the service's PATH, check
+  that `tailscale ip` shows the machine's addresses and restart `acd`
+  before pairing.
+- If the name doesn't resolve on the inbox machine, run
+  `acd pair --host 100.101.102.103`, replacing the example address
+  with the remote machine's Tailscale IP. This changes only the address
+  in the pairing line. It cannot change where the daemon listens.
 - The port is `port` in `config.toml` (default 47800).
 - The **pin** is the SHA-256 digest of the certificate's DER-encoded
   SubjectPublicKeyInfo (SPKI). The client connects over TLS 1.3 and

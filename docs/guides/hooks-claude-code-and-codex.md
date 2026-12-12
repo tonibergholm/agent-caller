@@ -59,11 +59,13 @@ and makes the file private (mode 0600). `acd hooks status` and `acd status`
 warn while a recorded Claude settings file still holds the HTTP hook, and say
 if that file is readable by group or others. Until you reinstall, the old
 entries keep working: the daemon still listens on `hook_port` for them.
-Sessions that started before the reinstall keep the HTTP hooks they read.
-Restart them or run `/clear`, then run `acd token rotate hook --revoke`
-to invalidate copies of the old token. Reinstalling alone leaves the
-token valid. Check `acd hooks status` for other settings files that still
-need migration. If you suspect a leak, [revoke immediately](#rotate-the-hook-token).
+If you suspect a leak, [revoke immediately](#rotate-the-hook-token).
+Otherwise, check `acd hooks status` and migrate every remaining HTTP hook
+by running `acd hooks install claude` with the corresponding
+`CLAUDE_CONFIG_DIR`. Only then restart all affected sessions or run
+`/clear` in each one. They keep the hooks they read at startup.
+Run `acd token rotate hook --revoke` to invalidate copies of the old
+token. Reinstalling alone leaves the token valid.
 
 ## Trust
 

@@ -75,7 +75,11 @@ attestation bundle against the archive, repository, signer workflow
 1. In a fresh non-root home, install the verified archive with
    `sh scripts/install.sh --version 0.10.0 --from-dir DIR`. The offline
    installer checked the checksum. Attestation verification ran separately
-   before installation. Initialize and pair the two daemons as above.
+   before installation. If `gh auth status` succeeds, the installer tries
+   to verify online and stops if GitHub is unreachable. For an offline
+   install, set `ACD_INSTALL_SKIP_PROVENANCE=1` only after independently
+   verifying the exact archive as above. Initialize and pair the two
+   daemons as above.
 2. Stop both daemons and the inbox. Replace both executables with the
    locked development build of [063070b7](https://github.com/tonibergholm/agent-caller/commit/063070b7de968e3005f005d83a6e5313d34b38a0)
    and restart them. Keep the same home, keyring and configuration.
