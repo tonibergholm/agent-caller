@@ -33,6 +33,7 @@ pub enum ErrorCode {
     NotPaired,
     BadName,
     BadPairing,
+    NotTailscale,
     BadRequest,
     SecretStoreLocked,
     SecretStoreTimeout,
@@ -58,6 +59,7 @@ impl ErrorCode {
             ErrorCode::NotPaired => "not_paired",
             ErrorCode::BadName => "bad_name",
             ErrorCode::BadPairing => "bad_pairing",
+            ErrorCode::NotTailscale => "not_tailscale",
             ErrorCode::BadRequest => "bad_request",
             ErrorCode::SecretStoreLocked => "secret_store_locked",
             ErrorCode::SecretStoreTimeout => "secret_store_timeout",
@@ -476,7 +478,7 @@ mod tests {
         use ErrorCode::*;
         for code in [
             Stale, UnknownCard, NotAnswerable, UnknownOption, AlreadyCounting, BadText, CannotReply,
-            CannotMarkSeen, Hidden, UnknownMachine, NotPaired, BadName, BadPairing, BadRequest,
+            CannotMarkSeen, Hidden, UnknownMachine, NotPaired, BadName, BadPairing, NotTailscale, BadRequest,
             SecretStoreLocked, SecretStoreTimeout, SecretStoreFailed, SettingsFailed, DuplicateId, Unsupported,
         ] {
             assert_eq!(serde_json::to_value(code).unwrap(), code.as_str());

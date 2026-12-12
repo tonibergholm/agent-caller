@@ -95,8 +95,8 @@ pub fn mark_seen(inbox: &Arc<Inbox>, runtime: &Handle, card_key: &str) -> Result
     inbox.mark_seen(card_key).map_err(|e| e.to_string())
 }
 
-pub fn set_show_idle(inbox: &Arc<Inbox>, on: bool) {
-    inbox.set_show_idle(on);
+pub fn set_show_idle(inbox: &Arc<Inbox>, on: bool) -> Result<(), String> {
+    inbox.set_show_idle(on)
 }
 
 pub fn set_show_subagents(inbox: &Arc<Inbox>, on: bool) -> Result<(), String> {

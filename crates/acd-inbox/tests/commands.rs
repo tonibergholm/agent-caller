@@ -114,6 +114,8 @@ async fn the_panel_flag_follows_the_view_and_clears_on_disconnect() {
 async fn settings_follow_show_toggles_and_the_notification_switch() {
     let rig = rig(vec![pending_agent("a1", "r1")], fast()).await;
     let mut v = greeted(&rig).await;
+    assert_eq!(v.cmd(json!({"type":"set_show","what":"idle","on":true})).await["type"], "ok");
+    v.recv_until(|m| m["type"] == "settings" && m["show_idle"] == true).await;
     assert_eq!(v.cmd(json!({"type":"set_show","what":"subagents","on":true})).await["type"], "ok");
     v.recv_until(|m| m["type"] == "settings" && m["show_subagents"] == true).await;
     assert_eq!(v.cmd(json!({"type":"set_notifications","on":false})).await["type"], "ok");
@@ -132,14 +134,13 @@ async fn a_bad_pairing_string_is_never_echoed() {
 }
 
 #[tokio::test]
-async fn a_literal_lan_address_is_refused_with_bad_pairing_and_saved_nothing() {
+async fn a_literal_lan_address_is_refused_without_echoing_or_saving_it() {
     let rig = rig(vec![pending_agent("a1", "r1")], fast()).await;
     let mut v = greeted(&rig).await;
     let before = rig.inbox.settings().machines.len();
     let lan = format!("acd://192.168.1.10:47800?pin=sha256:{}#{TOKEN}", "A".repeat(43));
     let r = v.cmd(json!({"type":"pair","pairing":lan})).await;
-    // The wire code stays `bad_pairing`: a new code is a protocol change.
-    assert_eq!(r["code"], "bad_pairing");
+    assert_eq!(r["code"], "not_tailscale");
     assert!(!r.to_string().contains("192.168.1.10"), "the reply names the address");
     assert!(!r.to_string().contains(TOKEN), "the reply repeats the pairing string");
     assert_eq!(rig.inbox.settings().machines.len(), before, "a refused line saved a machine");

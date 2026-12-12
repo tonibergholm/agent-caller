@@ -72,7 +72,7 @@ fn every_error_code_has_a_distinct_snake_case_name() {
         ErrorCode::UnknownOption, ErrorCode::AlreadyCounting, ErrorCode::BadText,
         ErrorCode::CannotReply, ErrorCode::CannotMarkSeen, ErrorCode::Hidden,
         ErrorCode::UnknownMachine, ErrorCode::NotPaired, ErrorCode::BadName,
-        ErrorCode::BadPairing, ErrorCode::BadRequest, ErrorCode::SecretStoreLocked,
+        ErrorCode::BadPairing, ErrorCode::NotTailscale, ErrorCode::BadRequest, ErrorCode::SecretStoreLocked,
         ErrorCode::SecretStoreTimeout, ErrorCode::SecretStoreFailed,
         ErrorCode::SettingsFailed, ErrorCode::DuplicateId, ErrorCode::Unsupported,
     ];

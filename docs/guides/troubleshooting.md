@@ -172,12 +172,14 @@ addresses unavailable` and listens on loopback only.
 | Agent inbox unreachable (bar icon) | `acd-inbox status`. |
 | The inbox service is not running. Start it with: systemctl --user start acd-inbox | Run it. |
 | The inbox service did not understand that. Update the plugin or the service. | Run `acd-inbox install` again, then `omarchy-restart-shell`. |
+| Check keyring | Make sure Secret Service is running and the keyring is unlocked. Press **Retry** for the machine in Settings. If the keyring works but this entry remains unreadable, pair the machine again. |
 | The keyring is locked. Unlock it and try again. / The keyring could not be used. / The keyring is not responding. Press Retry on the machine once it answers. / Keyring state unknown. Retry | Unlock the Secret Service keyring (press **Unlock keyring**), then **Retry**. |
 | This machine is not paired. Paste its pairing line. | Add the line in settings. |
 | Answer this one in the terminal. / Too long to show here. Answer it in the terminal. / Scroll the whole card into view to answer it, or answer in the terminal. | Read-only or partly hidden card. |
 | That agent is gone. / The agent is hidden now. Nothing was sent. / The request changed. Your answer was not sent. / The request changed. Review it again. / That was already sent. | Re-read the card; nothing was delivered. |
 | Type something first. / That is too long to send. / The text has characters that cannot be sent. | Fix the text (answers: 16 KiB; replies: 64 KiB). |
-| Names are 1 to 64 characters. / Could not save the settings. | Fix the name; retry. |
+| Names are 1 to 64 characters. | Enter a nonblank name of at most 64 characters. |
+| Could not save the settings. | A failed visibility change leaves the previous setting in effect. Press Esc immediately to undo the newest pending action if needed. Finish any machine edit and retry the setting. If it still fails, check that the inbox can write its settings file. |
 | `another acd-inbox is running (<path> is locked)` | One service per user. |
 | `<path>: the runtime directory must be a directory you own, mode 0700, and not a symlink` | Fix `XDG_RUNTIME_DIR`. |
 | `XDG_RUNTIME_DIR is not set; acd-inbox runs inside a user session` | Run it from a user session. |
