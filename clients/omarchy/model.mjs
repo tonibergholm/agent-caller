@@ -180,6 +180,21 @@ export function machineChips(view, settings) {
     });
 }
 
+export function machineNotes(view, filter) {
+  const notes = [];
+  for (const m of view?.machines ?? []) {
+    if (m.duplicate_of !== null || (filter && m.key !== filter)) continue;
+    if (m.status.kind === "online") {
+      for (const note of m.source_notes ?? []) notes.push(m.name + ": " + note);
+    } else if (m.status.kind === "incompatible") {
+      notes.push(m.name + ": Update the inbox and daemon together, then reconnect.");
+    } else if (m.status.kind === "offline") {
+      notes.push(m.name + ": Check the connection and that acd is running. Retry in Settings.");
+    }
+  }
+  return notes;
+}
+
 export function keyringLocked(settings) {
   return (settings?.machines ?? []).some((m) => m.secret === "locked");
 }
