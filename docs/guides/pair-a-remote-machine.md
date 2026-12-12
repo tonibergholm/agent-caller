@@ -36,7 +36,8 @@ connections for `acd` if the firewall asks.
 ## On your machine
 
 - **Mac app:** copy the line, open settings, click **Add from clipboard**,
-  check the address and certificate pin it shows, then click **Add machine**.
+  check the address and certificate pin prefix against the terminal output,
+  then click **Add machine** without changing the clipboard.
 - **Omarchy:** paste the line into the panel's settings and press Add.
 - **iOS and Android:** see [ios-and-android.md](ios-and-android.md).
 
@@ -46,7 +47,9 @@ Tailscale name or address." A malformed line fails with "That is not an acd
 pairing line. Run `acd pair` on the machine and copy its output."
 
 The token is stored in the Keychain (Mac, iOS), the Secret Service keyring
-(Omarchy) or a Keystore-wrapped file (Android). The Mac app and iOS clear the clipboard once the machine is saved; a failed import leaves the line there for another try.
+(Omarchy) or a Keystore-wrapped file (Android). The Mac and iOS apps try to
+clear the clipboard after saving. A failed import leaves the line available
+for another try. Clear it yourself if it remains when you're done.
 
 ## Rotate the token
 
