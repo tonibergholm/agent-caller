@@ -50,7 +50,10 @@ The token is stored in the Keychain (Mac, iOS), the Secret Service keyring
 
 ## Rotate the token
 
-Do this when you think the line leaked, or on a schedule.
+Do this if you lose a paired device or think the line leaked. Removing a
+machine from one inbox only forgets it there. Every inbox paired to that
+host shares the same token. Repeat rotation on each host the lost device
+could reach. Keep the new token and pairing line private.
 
 ```sh
 acd token rotate client     # prints the new token (not a pairing line)

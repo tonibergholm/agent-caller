@@ -24,10 +24,10 @@ fn mode(p: std::path::PathBuf) -> u32 {
 #[test]
 fn init_creates_one_private_bundle_and_repairs_it() {
     let dir = tempfile::tempdir().unwrap();
-    assert!(acd(dir.path()).arg("init").status().unwrap().success());
+    assert!(acd(dir.path()).arg("init").output().unwrap().status.success());
     assert_eq!(mode(dir.path().join("tls.pem")), 0o600);
     let pin = pin_of(dir.path());
-    assert!(acd(dir.path()).arg("init").status().unwrap().success());
+    assert!(acd(dir.path()).arg("init").output().unwrap().status.success());
     assert_eq!(pin_of(dir.path()), pin, "init keeps a healthy key");
     let a = acd_core::tls::generate("a");
     let b = acd_core::tls::generate("b");
@@ -36,7 +36,7 @@ fn init_creates_one_private_bundle_and_repairs_it() {
         format!("{}{}", a.key_pem, b.cert_pem),
     )
     .unwrap();
-    assert!(acd(dir.path()).arg("init").status().unwrap().success());
+    assert!(acd(dir.path()).arg("init").output().unwrap().status.success());
     assert_ne!(pin_of(dir.path()), pin);
 }
 
@@ -47,8 +47,9 @@ fn client_token_rotation_keeps_the_tls_key() {
     assert!(
         acd(dir.path())
             .args(["token", "rotate", "client"])
-            .status()
+            .output()
             .unwrap()
+            .status
             .success()
     );
     assert_eq!(pin_of(dir.path()), pin);
@@ -208,7 +209,11 @@ fn pair_prints_one_parseable_line() {
             .unwrap()
             .trim()
     );
-    assert!(String::from_utf8_lossy(&out.stderr).contains("secret"));
+    let warning = String::from_utf8_lossy(&out.stderr);
+    assert!(warning.contains("secret"));
+    assert!(warning.contains("acd token rotate client"));
+    assert!(warning.contains("all paired inboxes"));
+    assert!(!warning.contains(p.token.as_str()));
 }
 
 #[test]
@@ -228,6 +233,7 @@ fn init_creates_private_files_and_is_repeatable() {
     let token = std::fs::read_to_string(dir.join("client.token")).unwrap();
     assert_eq!(token.trim().len(), 43, "32 bytes base64url without padding");
     assert!(String::from_utf8_lossy(&out.stdout).contains(token.trim()));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("acd pair"));
 
     let again = acd(&dir).arg("init").output().unwrap();
     assert!(
@@ -241,13 +247,14 @@ fn init_creates_private_files_and_is_repeatable() {
 fn token_rotate_replaces_client_token() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().join("acd");
-    assert!(acd(&dir).arg("init").status().unwrap().success());
+    assert!(acd(&dir).arg("init").output().unwrap().status.success());
     let before = std::fs::read_to_string(dir.join("client.token")).unwrap();
     assert!(
         acd(&dir)
             .args(["token", "rotate", "client"])
-            .status()
+            .output()
             .unwrap()
+            .status
             .success()
     );
     let after = std::fs::read_to_string(dir.join("client.token")).unwrap();
@@ -269,7 +276,7 @@ fn token_rotate_client_deletes_push_registrations() {
 fn loose_token_mode_is_refused_with_fix() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().join("acd");
-    assert!(acd(&dir).arg("init").status().unwrap().success());
+    assert!(acd(&dir).arg("init").output().unwrap().status.success());
     std::fs::set_permissions(
         dir.join("client.token"),
         std::fs::Permissions::from_mode(0o644),
@@ -301,7 +308,7 @@ fn rotate_on_missing_dir_says_run_init() {
 fn rotate_refuses_loose_dir() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().join("acd");
-    assert!(acd(&dir).arg("init").status().unwrap().success());
+    assert!(acd(&dir).arg("init").output().unwrap().status.success());
     let before = std::fs::read_to_string(dir.join("client.token")).unwrap();
     std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o777)).unwrap();
     let out = acd(&dir)
@@ -320,7 +327,7 @@ fn rotate_refuses_loose_dir() {
 fn init_repairs_partial_dir_and_force_keeps_machine_id() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().join("acd");
-    assert!(acd(&dir).arg("init").status().unwrap().success());
+    assert!(acd(&dir).arg("init").output().unwrap().status.success());
     let client = std::fs::read_to_string(dir.join("client.token")).unwrap();
     let id = std::fs::read_to_string(dir.join("machine-id")).unwrap();
     std::fs::remove_file(dir.join("hook-tokens.json")).unwrap();
@@ -340,8 +347,9 @@ fn init_repairs_partial_dir_and_force_keeps_machine_id() {
     assert!(
         acd(&dir)
             .args(["init", "--force"])
-            .status()
+            .output()
             .unwrap()
+            .status
             .success()
     );
     assert_ne!(
@@ -579,7 +587,7 @@ fn status_never_sends_the_token_over_tcp() {
 
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().join("acd");
-    assert!(acd(&dir).arg("init").status().unwrap().success());
+    assert!(acd(&dir).arg("init").output().unwrap().status.success());
     std::fs::write(
         dir.join("config.toml"),
         format!(
@@ -604,7 +612,7 @@ fn run_refuses_empty_or_short_client_token() {
     for bad in ["", "short"] {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().join("acd");
-        assert!(acd(&dir).arg("init").status().unwrap().success());
+        assert!(acd(&dir).arg("init").output().unwrap().status.success());
         let port = free_port();
         std::fs::write(
             dir.join("config.toml"),
@@ -626,7 +634,7 @@ fn run_refuses_empty_or_short_client_token() {
 fn run_fails_when_a_listen_address_cannot_be_bound() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().join("acd");
-    assert!(acd(&dir).arg("init").status().unwrap().success());
+    assert!(acd(&dir).arg("init").output().unwrap().status.success());
     let blocker = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = blocker.local_addr().unwrap().port();
     std::fs::write(
@@ -730,7 +738,7 @@ fn an_empty_machine_id_is_refused_by_run_and_regenerated_by_init() {
         !status.success() && err.contains("machine-id is empty"),
         "{err}"
     );
-    assert!(acd(&dir).arg("init").status().unwrap().success());
+    assert!(acd(&dir).arg("init").output().unwrap().status.success());
     assert!(
         !std::fs::read_to_string(dir.join("machine-id"))
             .unwrap()
@@ -743,7 +751,7 @@ fn an_empty_machine_id_is_refused_by_run_and_regenerated_by_init() {
 fn init_repairs_a_setuid_secret_and_a_loose_t3_token() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().join("acd");
-    assert!(acd(&dir).arg("init").status().unwrap().success());
+    assert!(acd(&dir).arg("init").output().unwrap().status.success());
     std::fs::set_permissions(
         dir.join("client.token"),
         std::fs::Permissions::from_mode(0o4600),
