@@ -163,7 +163,7 @@ fn parse_shortcut(hotkey: &str) -> Result<Shortcut, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Fired, check_voice, conflicts, parse_shortcut, route};
+    use super::{CURRENT_SHORTCUT, Fired, check_voice, conflicts, parse_shortcut, route, route_press};
 
     #[test]
     fn parses_new_shortcut_before_any_registration_change() {
