@@ -42,8 +42,14 @@ use independent of Tailscale. Document Tailscale as the supported remote path.
 
 ### Linux evidence from the December 12 branches
 
-These runs used isolated processes on one host. Repeat them with the
-release candidate on two machines over Tailscale.
+The [two-host runs](https://github.com/tonibergholm/agent-caller/blob/e015a882e0c4b71fbe2d429b747d2f04d7e5b3f9/docs/research/2026-12-12-linux-pairing.md#two-linux-hosts-over-tailscale)
+used Linux inbox services on Omarchy and a VM over Tailscale. Each inbox
+won one race. In a separate run, the daemon stopped after delivery and
+before acknowledgement. The restarted daemon did not replay the answer
+during observation. The suspended VM inbox resumed with a read-only card.
+Repeat with graphical inboxes, physical sleep and candidate artifacts.
+
+The following checks ran on one host.
 
 | Check | Observed | Still to prove |
 |---|---|---|
@@ -160,6 +166,11 @@ Close or explicitly reclassify each item, including installer and pairing
 messages, idle settings, timing-dependent tests, legacy hook migration,
 voice checks and documented owner decisions. Record owner, rationale,
 affected users and revisit condition for each deferral.
+
+The [Linux packaging rehearsal](https://github.com/tonibergholm/agent-caller/blob/e015a882e0c4b71fbe2d429b747d2f04d7e5b3f9/docs/research/2026-12-12-linux-pairing.md#linux-packaging-rehearsal)
+restored both original executable hashes after a local development upgrade.
+All six published v0.10.0 assets passed GitHub attestation verification.
+The Mac builds used ad-hoc signing.
 
 Run the [release procedure](../../release.md) with signed and notarized Mac
 artifacts, verified Linux downloads and an exercised rollback. Test a fresh
