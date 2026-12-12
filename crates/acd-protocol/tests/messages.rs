@@ -74,6 +74,30 @@ fn golden_examples_validate_against_committed_schemas() {
 }
 
 #[test]
+fn example_answer_matches_the_advertised_capabilities_and_displayed_request() {
+    let read = |file: &str| -> serde_json::Value {
+        serde_json::from_slice(&fs::read(dir("examples").join(file)).unwrap()).unwrap()
+    };
+    let welcome = read("server/welcome.json");
+    let caps = welcome["capabilities"].as_array().unwrap();
+    let update = read("server/agent.updated.json");
+    let request = &update["agent"]["pending"];
+    let answer = read("client/request.answer.json");
+    let resolved = read("server/request.resolved.json");
+
+    assert!(caps.iter().any(|c| c == "answer"));
+    assert!(caps.iter().any(|c| c == "answer.revision"));
+    assert_eq!(answer["request_id"], request["id"]);
+    assert!(request["revision"].is_u64());
+    assert_eq!(answer["revision"], request["revision"]);
+    let options = request["options"].as_array().unwrap();
+    assert!(options.iter().any(|o| o["id"] == answer["option_id"]));
+    assert_eq!(resolved["agent_id"], request["agent_id"]);
+    assert_eq!(resolved["request_id"], answer["request_id"]);
+    assert_eq!(resolved["option_id"], answer["option_id"]);
+}
+
+#[test]
 fn every_message_type_has_a_golden_example() {
     let mut server: Vec<String> = SERVER_MESSAGE_TYPES.iter().map(|t| t.to_string()).collect();
     server.sort();
