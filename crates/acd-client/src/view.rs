@@ -435,6 +435,14 @@ pub fn build_view(input: &ViewInput<'_>) -> InboxView {
         {
             owners.insert(id.clone(), entry.key.clone());
         }
+        let live = state.status == MachineStatus::Online;
+        let mut notes = source_notes(state.session.machine.as_ref());
+        if live && duplicate_of.is_none() && state.session.agents.values().any(|a| {
+            (input.show_subagents || a.role != acd_protocol::AgentRole::Subagent)
+                && a.has_hooks_only_question()
+        }) {
+            notes.push("A Claude question has no linked herdr pane in the inbox. Answer in the terminal.".into());
+        }
         machines.push(MachineView {
             key: entry.key.clone(),
             name: entry.name.clone(),
@@ -442,12 +450,11 @@ pub fn build_view(input: &ViewInput<'_>) -> InboxView {
             status: state.status.clone(),
             is_local: entry.endpoint == EndpointConfig::Local,
             duplicate_of: duplicate_of.clone(),
-            source_notes: source_notes(state.session.machine.as_ref()),
+            source_notes: notes,
         });
         if duplicate_of.is_some() {
             continue;
         }
-        let live = state.status == MachineStatus::Online;
         let offline_since_ms = match state.status {
             MachineStatus::Offline { since_ms, .. } => Some(since_ms),
             _ => None,
@@ -822,6 +829,25 @@ mod tests {
             }
         );
     }
+    #[test]
+    fn only_live_hooks_only_questions_report_a_missing_pane() {
+        let t = "2026-10-08T10:00:00.000Z";
+        let mut a = with_request(agent("a", "needs_you", t), t);
+        let e = entry("m");
+        let notes = |a: &Agent, online| {
+            let s = state(online, ALL, vec![a.clone()]);
+            view_of(&[(&e, &s)], false).machines.remove(0).source_notes
+        };
+        a.source = Source::Hooks;
+        a.pending.as_mut().unwrap().answer_path = AnswerPath::None;
+        assert!(notes(&a, true).is_empty());
+        a.pending.as_mut().unwrap().kind = RequestKind::Question;
+        assert!(notes(&a, true)[0].contains("no linked herdr pane"));
+        assert!(notes(&a, false).is_empty());
+        a.source = Source::Herdr;
+        assert!(notes(&a, true).is_empty());
+    }
+
     #[test]
     fn answerable_needs_online_capability_open_status_and_shape() {
         let t = "2026-10-08T10:00:00.000Z";

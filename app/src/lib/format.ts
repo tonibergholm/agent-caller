@@ -16,6 +16,7 @@ export const statusKind = (s: MachineStatus) => s.kind.replace(/_/g, " ");
 
 /** The reason a status carries (message or error), or null. */
 export const statusReason = (s: MachineStatus): string | null =>
+  s.kind === "incompatible" ? "Update the inbox and daemon together, then reconnect." :
   "message" in s ? s.message : "error" in s ? s.error : null;
 
 /** Full status text: `kind`, or `kind: reason` when the status carries one. */
