@@ -56,7 +56,8 @@ Demo received Green.
 Receipt accepted by acd. No command was run.
 ```
 
-The demo removes the card after the answer or timeout. If interrupted,
+After confirmation, the card stays in Done for 15 seconds so each inbox
+can show its receipt. A timeout removes the unanswered card. If interrupted,
 its lease expires automatically within 90 seconds of startup.
 
 See [setup recipes](docs/guides/setup.md) for a single Mac, a remote Linux

@@ -742,12 +742,12 @@ Answer   {answer_id, key, revision, option_id|null, text|null, expires_at_ms}
   producer that is not in `items` and was not refused is gone from the
   producer's side: open resolves `by: "agent"`, answering with no ack in
   this call resolves `by: "uncertain"`. An agent with no remaining item is
-  removed, except one whose request just resolved `uncertain` or with a
-  `rejected`/`failed` ack: it stays for 15 s with no request, so a client
-  can show the resolution message on its card, and is then removed. A new
+  removed unless its request just resolved `uncertain` or received an ack.
+  In those cases it stays for 15 s with no request so clients can show the
+  receipt. An `applied` ack leaves a `done` card. Other outcomes still need
+  attention. Older daemons remove the card immediately on `applied`. A new
   item for the same `agent_key` ends the wait. The linger survives
-  `DELETE` and the end of the lease. During it the agent counts as needing
-  the user (intended: the message is the thing to read).
+  `DELETE` and the end of the lease.
 - Each item becomes a `kind: "question"` request with one single-select
   question, `effect: "choose"` options and `answer_path: "external"`. With
   no options and `free_text: false` the path is `none` and the request is
@@ -788,8 +788,9 @@ the producer logs it and does nothing else. An answer that is not acked by
 its deadline resolves the request `uncertain`.
 
 **Lease.** With no `PUT` for `lease_ms`, or after `DELETE`, the producer's
-agents are gone: open requests resolve `lost`, answering ones `uncertain`,
-queued answers are dropped. A later `PUT` starts a new lease; keys
+agents disappear except for cards already in the 15-second receipt window.
+Open requests resolve `lost`, answering ones `uncertain`, and queued
+answers are dropped. A later `PUT` starts a new lease; keys
 tombstoned earlier stay tombstoned. Expiry is checked every second and on
 every producer call.
 

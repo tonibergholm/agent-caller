@@ -362,6 +362,18 @@ test("Done is collapsed until opened, and its rows then take J/K and E", async (
   expect(api.calls).toEqual([["markSeen", "local/d"]]);
 });
 
+test("a receipt stays visible and reachable by keyboard until it expires in collapsed Done", async () => {
+  const api = fakeApi();
+  const receipt = done("local/d");
+  receipt.notice = { tone: "info", text: "Answer confirmed" };
+  const { rerender } = render(Panel, { view: view({ cards: [waiting("local/a"), receipt] }), api });
+  expect(screen.getByText("Answer confirmed")).toBeTruthy();
+  await userEvent.keyboard("je");
+  expect(api.calls).toEqual([["markSeen", "local/d"]]);
+  await rerender({ view: view({ cards: [waiting("local/a"), done("local/d")] }), api });
+  expect(screen.queryByText("Done local/d")).toBeNull();
+});
+
 test("a working row is one line with a working dot and no option buttons", () => {
   const { container } = render(Panel, { view: view({ cards: [working("local/c")] }), api: fakeApi() });
   const row = container.querySelector(".row")!;

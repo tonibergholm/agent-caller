@@ -118,6 +118,21 @@ TestCase {
         return descendants(item).filter(o => o.enabled !== undefined && o.containsMouse !== undefined && o.parent && o.parent.text !== undefined && /^\d\. /.test(o.parent.text));
     }
 
+    function test_collapsed_done_keeps_a_receipt_in_the_keyboard_list_until_expiry() {
+        const c = card("m1/d", "");
+        c.group = c.agent.state = "done";
+        c.agent.pending = null;
+        c.answerable = c.can_reply = false;
+        c.notice = { tone: "info", text: "Answered from another inbox" };
+        const t = make([c], 400);
+        compare(t.panel.doneOpen, false);
+        compare(t.panel.visibleCards[0].key, c.key);
+        verify(descendants(t.panel.cardItemFor(c.key)).some(o => o.visible && o.text === c.notice.text));
+        t.svc.view = view([Object.assign({}, c, { notice: null })]);
+        compare(t.panel.visibleCards.length, 0);
+        compare(t.panel.cardItemFor(c.key), null);
+    }
+
     function test_worktree_paths_are_visible_on_identical_prompts() {
         const a = card("m1/a", "npm test");
         const b = card("m1/b", "npm test");
