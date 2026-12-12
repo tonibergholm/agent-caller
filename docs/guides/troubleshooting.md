@@ -98,7 +98,7 @@ the origin is in `allowed_origins` (empty by default).
 | The terminal shows a different dialog. Nothing was sent. | The screen check failed (`screen_mismatch`). Answer in the terminal. |
 | Another answer is in progress | Another claim is in flight. |
 | Answer in terminal / Answer in T3 / Answer in <producer> | The card is read-only (no-answer state). See [herdr-and-t3.md](herdr-and-t3.md). |
-| The agent is gone | The agent exited. |
+| The agent is gone | Check whether the agent exited or another agent took its place. If a herdr follow-up fails with the agent still present, [check the versions](../research/2026-12-12-paired-versions.md). Upgrade the inbox and daemon together, then reopen the card and verify the target before replying. |
 | The agent is busy. Try again when it is idle. | A reply to an agent that is working. |
 | The source is unavailable. Nothing was sent. | The adapter (hooks, herdr, T3) is disconnected. Check `acd status`. |
 | Not supported for this agent | The action is not offered for this source. |
