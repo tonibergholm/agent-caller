@@ -2046,7 +2046,7 @@ result in the PR description):
 7. Create repeated requests and verify all repeated notifications show.
 8. Run `acd pair` on a remote machine, copy its output and use Add from clipboard; it connects. Relaunch and verify it reconnects without pairing. Record any Keychain prompt after rebuild.
 9. Verify a Tailscale MagicDNS host connects and an address outside the Tailscale ranges is rejected before connection.
-10. Replace the remote daemon with `openssl s_server` using a fresh key; the app says "Server identity changed. Re-pair this machine." and the server logs no application data.
+10. Replace the remote daemon with `openssl s_server` using a fresh key. The app says "Verify the change on the host before pairing again." and the server logs no application data.
 11. Rotate the remote TLS key; the open session continues, reconnect reports identity changed, and re-pairing fixes it.
 12. Rotate this Mac's client token; the local machine reconnects. Rotate a remote token; the app reports `auth_failed` until re-paired.
 13. Stop and restart acd; cards grey with "offline since", then refresh after Syncing without a stuck spinner.

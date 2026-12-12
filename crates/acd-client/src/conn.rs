@@ -728,7 +728,7 @@ async fn run(
                     &state,
                     cfg.instance,
                     MachineStatus::IdentityChanged {
-                        message: "Server identity changed. Re-pair this machine.".into(),
+                        message: "Server identity changed. Verify the change on the host before pairing again.".into(),
                     },
                     &session,
                     generation,

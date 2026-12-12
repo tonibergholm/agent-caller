@@ -77,9 +77,9 @@ acd tls rotate
 ```
 
 This replaces the TLS key and certificate. The old pin no longer matches, so
-every paired client, on its next connection, shows **identity changed: Server identity changed.
-Re-pair this machine.** and retries every 30 seconds without connecting.
-Run `acd pair` again and re-add the machine. If you rotated because the key
+each paired client reports an identity change on its next connection
+and retries every 30 seconds without connecting. Verify the rotation on
+the host, run `acd pair` there and re-add the machine. If you rotated because the key
 may be compromised, also run `acd token rotate client`.
 
 A changed pin on a machine you did not rotate is a warning sign: do not

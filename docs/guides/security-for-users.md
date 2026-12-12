@@ -43,9 +43,9 @@ acd tls rotate
 acd token rotate client
 ```
 
-then pair every client again. A client that sees a different certificate than
-its pin shows "Server identity changed. Re-pair this machine." and does not
-connect. Do not re-pair until you know why the certificate changed.
+then pair every client again. If the server's public key no longer matches
+the pin, the inbox reports an identity change and refuses to connect.
+Verify the change on the host before pairing again.
 
 Hook token (for example `settings.json` was committed or shared). First stop
 tracking the file: `acd token rotate hook` and `acd hooks install` both refuse

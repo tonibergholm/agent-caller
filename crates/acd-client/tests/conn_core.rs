@@ -40,10 +40,12 @@ async fn pin_mismatch_shows_identity_changed_and_sends_nothing() {
     };
     let h = spawn_machine(cfg);
     let mut rx = h.state();
-    wait_for(&mut rx, "identity_changed", |s| {
+    let state = wait_for(&mut rx, "identity_changed", |s| {
         matches!(s.status, MachineStatus::IdentityChanged { .. })
     })
     .await;
+    assert!(matches!(&state.status, MachineStatus::IdentityChanged { message }
+        if message.contains("Verify the change on the host before pairing again")));
 }
 
 #[tokio::test]
