@@ -558,7 +558,7 @@ async fn tombstones_keep_the_most_recent_4096_keys_per_producer() {
 }
 
 #[tokio::test]
-async fn lease_expiry_ends_the_agents_and_drops_queued_answers() {
+async fn lease_expiry_keeps_only_the_uncertain_receipt_and_drops_queued_answers() {
     let mut rig = rig().await;
     rig.ok(
         "sup",
@@ -584,6 +584,10 @@ async fn lease_expiry_ends_the_agents_and_drops_queued_answers() {
     let by = |id: &str| resolved.iter().find(|r| r.request_id == id).unwrap().by;
     assert_eq!(by(&alpha.id), ResolvedBy::Lost);
     assert_eq!(by(&beta.id), ResolvedBy::Uncertain);
+    assert!(rig.agent("alpha").is_none());
+    assert!(rig.agent("beta").is_some());
+    rig.advance(15_000);
+    rig.adapter.sweep();
     assert!(rig.agents().is_empty());
     assert_eq!(rig.get_answers("sup", 0).await.1["answers"], json!([]));
 
@@ -668,6 +672,21 @@ async fn delete_ends_the_lease_like_expiry() {
     assert!(rig.agents().is_empty());
     assert_eq!(rig.stop("sup").await, 204, "stopping twice is fine");
     assert_eq!(rig.stop("never-seen").await, 204);
+}
+
+#[tokio::test]
+async fn delete_before_ack_keeps_the_uncertain_receipt_without_a_reply_path() {
+    let mut rig = rig().await;
+    rig.ok("sup", state(vec![item("k1", "a1", "alpha")])).await;
+    let request = rig.request("alpha");
+    rig.answer(&request, "approve").await;
+    assert_eq!(rig.stop("sup").await, 204);
+    assert_eq!(rig.resolved()[0].by, ResolvedBy::Uncertain);
+    assert!(rig.agent("alpha").unwrap().pending.is_none());
+    assert_eq!(rig.get_answers("sup", 0).await.1["answers"], json!([]));
+    rig.advance(15_000);
+    rig.adapter.sweep();
+    assert!(rig.agents().is_empty());
 }
 
 #[tokio::test]

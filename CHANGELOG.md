@@ -17,6 +17,9 @@ config and the `acd/1` protocol may change without a major version bump.
 
 ### Fixed
 
+- If an external producer’s lease ends before it acknowledges an answer,
+  the inbox keeps the “Not confirmed” warning visible without offering
+  another answer.
 - The inbox keeps a source confirmation when the command result is lost.
   It reports unknown ownership when answer history is missing and clears
   the receipt when a new request replaces the old one.

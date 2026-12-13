@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use acd_core::{AgentObs, Answer, CorrelationKey, Observation, RequestObs, Txn};
 use acd_protocol::{
     AgentKind, AgentRole, AgentState, AnswerPath, Effect, Question, RequestKind, RequestOption,
-    ResolveReason, ResolvedBy, Source,
+    RequestStatus, ResolveReason, ResolvedBy, Source,
 };
 
 use super::wire::{
@@ -190,7 +190,22 @@ impl Producer {
         }
     }
 
-    fn expire_lease(&mut self, pid: &str, txn: &mut Txn<'_>) {
+    fn expire_lease(&mut self, pid: &str, now: i64, txn: &mut Txn<'_>) {
+        // Keep the receipt on screen just as when a PUT omits an answering item.
+        // AgentGone below still resolves unanswered requests as lost.
+        for tracked in self.tracked.values() {
+            if txn
+                .request(&tracked.request_id)
+                .is_some_and(|r| r.status == RequestStatus::Answering)
+            {
+                txn.apply(Observation::RequestEndedById {
+                    request_id: tracked.request_id.clone(),
+                    by: ResolvedBy::Uncertain,
+                });
+            }
+        }
+        self.reconcile(now, txn);
+
         // A lingering agent has no request left; it goes when its linger ends.
         let gone: Vec<String> = self
             .agents
@@ -315,7 +330,7 @@ impl State {
             p.reconcile(now, txn);
             p.expire_answers(pid, now, txn);
             if p.live && p.lease_expires_at_ms <= now {
-                p.expire_lease(pid, txn);
+                p.expire_lease(pid, now, txn);
             }
             let over: Vec<String> = p
                 .lingering
@@ -359,7 +374,7 @@ impl State {
         if let Some(p) = self.producers.get_mut(pid)
             && p.live
         {
-            p.expire_lease(pid, txn);
+            p.expire_lease(pid, now, txn);
         }
     }
 
