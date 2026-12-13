@@ -489,9 +489,9 @@ platform checks and how to share a safe reproduction. Follow the
 Voice on Linux and Windows, push notifications (the iOS client
 is foreground only), a self-hosted relay, starting new agents, transcript
 browsing, multi-select answers, a released Android app, and a Windows desktop
-client. The Android shell in `apps/android` builds and starts on an emulator
-and an Android 14 tablet, but is not in the release files and has not
-answered a request on a device; see [docs/android.md](docs/android.md). The
+client. The Android shell in `apps/android` is absent from the release files.
+Its debug APK [answered a demo request over Tailscale](docs/android.md#oneplus-pad-go-check)
+on an Android 14 tablet. The
 client crates are type-checked for Windows, nothing more; see
 [docs/windows.md](docs/windows.md). The protocol advertises
 `capabilities` so these can arrive without breaking clients.

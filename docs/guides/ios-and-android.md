@@ -10,10 +10,10 @@ Neither is in the release files: you build them from source.
   ([pair-a-remote-machine.md](pair-a-remote-machine.md)). Only Tailscale
   addresses are accepted.
 - List the cards, answer a permission or a single-select question, mark
-  seen, remove a machine. The answer has the same 2-second undo. The iOS app
-  shares the desktop UI, so it also has typed answers and replies; the
-  Android bridge has pairing, pick, answer, mark seen and remove only
-  (`docs/android.md`).
+  seen, remove a machine. Both apps support typed answers when the
+  question allows them.
+  You have two seconds to undo an answer. The iOS app also supports
+  follow-up replies.
 - Cards that cannot be answered whole are read-only, as on the desktop.
 - The secret is stored in the iOS Keychain (this-device-only, not backed up)
   or, on Android, in a file wrapped with an Android Keystore key.
@@ -60,14 +60,13 @@ the free-team limit errors: [apps/ios/README.md](../../apps/ios/README.md).
 Pair: run `acd pair` on the daemon's machine, copy the line (Universal
 Clipboard works from a Mac), open Settings (the gear), tap **Add from
 clipboard**, allow the clipboard prompt, check the address and pin, and tap
-**Add machine**.
+**Add machine**. Tap **‹ Inbox** to return to the cards.
 
 ## Android: build and sideload
 
-Status: **a debug APK that CI builds and starts on an emulator, and that
-started on an Android 14 tablet. It has not been paired with a machine or
-answered a request on a device.** See [docs/android.md](../android.md) for
-what was and was not checked.
+CI builds a debug APK and starts it on an emulator. A
+[OnePlus Pad Go running Android 14](../android.md#oneplus-pad-go-check)
+paired over Tailscale, reconnected after relaunch and answered `acd demo`.
 
 Build (needs a real NDK r26 or newer, `aapt`, `zipalign`, `apksigner`, and
 `dx` or `d8`):

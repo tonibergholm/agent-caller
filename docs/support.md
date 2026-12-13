@@ -11,7 +11,7 @@ the [unreleased changelog](../CHANGELOG.md) before they ship.
 | Mac inbox | Apple silicon disk image, macOS 13+ | Ad-hoc signed. Intel app bundle unverified. Voice needs macOS 26 and separate live checks. |
 | [Omarchy](guides/install-omarchy.md) | Linux inbox service and shell plugin for Omarchy 4 on x86_64 | Limited live checks. Remote pairing, keyring recovery and focus still need qualification. |
 | [iOS](../apps/ios/README.md) | Foreground source build | No release archive or background alerts. |
-| [Android](android.md) | Foreground development build for Android 14+ | Startup tested. No verified physical-device answer round trip. |
+| [Android](android.md) | Foreground development build for Android 14+ | [Pairing, relaunch and demo answers](android.md#oneplus-pad-go-check) tested on one Android 14 tablet. |
 | [Windows](windows.md) | Client crates type-checked | No released client or daemon. |
 | [Push](push.md) | Optional relay and daemon support | No first-party device registration. |
 

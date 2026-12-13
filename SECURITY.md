@@ -52,8 +52,9 @@ machines connected by Tailscale.
   carrier-grade NAT, so check `t3.url`. See the
   [known gaps](docs/superpowers/plans/2026-10-07-p1-followups.md).
 - **Out of scope:** a compromised machine, account or tailnet. Windows is
-  type-checked only. The Android shell is built and started in CI, but has
-  not paired or answered on a device.
+  type-checked only. CI starts the Android shell on an emulator. A
+  [physical tablet check](docs/android.md#oneplus-pad-go-check) covered
+  pairing, relaunch and demo answers over Tailscale.
 
 Reviews: [core](docs/research/2026-11-03-security-review-core.md),
 [local](docs/research/2026-11-03-security-review-local.md),

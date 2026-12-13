@@ -793,11 +793,11 @@ the producer logs it and does nothing else. An answer that is not acked by
 its deadline resolves the request `uncertain`.
 
 **Lease.** With no `PUT` for `lease_ms`, or after `DELETE`, the producer's
-agents disappear except for cards already in the 15-second receipt window.
-Open requests resolve `lost`, answering ones `uncertain`, and queued
-answers are dropped. A later `PUT` starts a new lease; keys
-tombstoned earlier stay tombstoned. Expiry is checked every second and on
-every producer call.
+open requests resolve `lost` and their cards disappear. Answering requests
+resolve `uncertain` and keep a read-only card for 15 seconds. Existing
+receipt windows keep their original deadline. Queued answers are dropped.
+A later `PUT` starts a new lease. Previously tombstoned keys stay tombstoned.
+Expiry is checked every second and on every producer call.
 
 **Logging.** Logs name the producer id, keys and outcomes. They never
 contain titles, detail, option labels, answer text or ack messages.

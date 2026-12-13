@@ -3,11 +3,9 @@
 A foreground inbox for the agent-caller daemon (`acd`) on Android, reached over
 Tailscale. Roadmap cut-line item, first milestone of
 [the feasibility study](research/2026-11-03-windows-android-feasibility.md)
-(section E, step 3). **Status: CI builds the debug APK with a real NDK and
-starts it on an API 36 x86_64 emulator, up to its first screen; a build with
-`minSdk` 34 and `targetSdk` 36 reached that screen on an arm64 Android 14
-tablet. It has not been
-paired or used against a daemon.** Android 14 (API 34) or later. Read
+(section E, step 3). CI builds the debug APK with a real NDK and
+starts it on an API 36 x86_64 emulator. A [physical tablet](#oneplus-pad-go-check)
+paired and answered a demo over Tailscale. Android 14 (API 34) or later. Read
 [What was not verified](#what-was-not-verified) before relying on any of it.
 
 Scope: pair a machine by pasting the `acd://` line from `acd pair` (a QR code
@@ -354,36 +352,50 @@ In the sandbox, 2026-11-04:
 - `scripts/check-version.sh` and `scripts/tests/run.sh` pass with the new
   `apps/android` checks (the two new drift tests fail without the check).
 
+## OnePlus Pad Go check
+
+On 2026-12-13, a OnePlus Pad Go (OPD2304, Android 14) ran the
+[CI debug APK](https://github.com/tonibergholm/agent-caller/actions/runs/49021763339)
+from `f47066b2` (minSdk 34, targetSdk 36). The downloaded ZIP matched
+GitHub’s SHA-256 digest. Android rejected an in-place update because the
+old debug signing key differed. This was a fresh install.
+
+- An isolated macOS `acd` from the same commit served `acd demo` over
+  Tailscale IPv4. The tablet paired and showed online again after the app
+  was relaunched. No USB port forward was active for this build.
+- Tapping **Undo** cancelled Blue. The request stayed open beyond the countdown.
+  Selecting Green delivered only Green. The producer printed the choice
+  and `Receipt accepted by acd. No command was run.` A separate run
+  delivered Blue.
+- Stopping the daemon showed offline and guidance to check the connection
+  and the host. The tablet reconnected after restart without re-pairing.
+  A new Green answer showed **Answer confirmed** and **Mark seen** cleared
+  the card.
+
+A synthetic Claude Bash permission sent through the real socket hook
+showed `$ printf mobile-check`. Tapping **No** returned `deny` to the shim.
+The card stayed in Needs you until the matching synthetic Stop event.
+
+A test producer received the typed answer `blue` but gave no acknowledgement.
+Withdrawing the item showed **Not confirmed. Check the terminal.** Ending
+the lease directly made the card disappear on `f47066b2`. Repeating the
+same DELETE with the updated daemon and unchanged APK showed the warning
+with no open request. No live coding provider or permission grant was tested.
+
+In the [two-tablet check](../apps/ios/README.md#ipad-mini-check), the OnePlus
+showed **Answered from another inbox** after the iPad answered Green.
+
 ## What was not verified
 
-- **Running on Android beyond the first screen.** CI's `android-apk` job
-  installs the APK on an API 36 x86_64 emulator. There the `x86_64` library
-  loads under bionic, `Native.init` succeeds, and the activity draws "No
-  machine paired yet." (`emulator-smoke.sh`). The `arm64-v8a` library was
-  checked once by hand (2026-12-11): the same CI APK installed on an arm64
-  tablet with Android 14 (API 34), launched, and drew "No machine paired yet."
-  with no crash or link error in the log. That build had `targetSdk` 28, and
-  the install needed a tap on the tablet: Android 14 warned that the app was
-  built for an older version. The `minSdk` 34 / `targetSdk` 36 build was
-  checked on the same tablet the same day: it installed with no prompt, no
-  "older version" text or system dialog appeared at launch (window dump and
-  log), and it drew the first screen. CI cannot repeat the arm64 check,
-  because GitHub's arm64 Linux runners have no `/dev/kvm` for an emulator. Not
-  verified: API 35 and 37, the Keystore key being created and used, the 16
-  KiB alignment on a 16 KiB-page device, and the sandbox's stand-in link
-  against the real bionic ABI (CI links with the real NDK).
-- The Keystore: `KeystoreCipher` compiles against the API 23 `android.jar` and
-  the contract is tested through the JNI with a software double. The real
-  `AndroidKeyStore` provider was never called. Key invalidation (for example a
-  lock-screen reset) is handled by the reset above, tested with a fake and on a
-  host JVM, but never seen on a device. `keyState()` and `resetKey()` and the
+- API 35 and 37, 16 KiB alignment on a 16 KiB-page device and the sandbox
+  stand-in link against the real bionic ABI. CI uses the real NDK.
+- Pairing and reconnecting after relaunch exercised the Android Keystore.
+  Key invalidation after a lock-screen reset was tested with a fake on a
+  host JVM only. `keyState()` and `resetKey()` and the
   exception classification run against a fake `AndroidKeyStore` provider
   (`jvm-test.sh` run 6), not a real one.
-- Tailscale: the phone must route `100.64.0.0/10` through the tailnet; the
-  client's address check is the same as iOS. Not run. No connection to a
-  daemon was made from Android code, so the TLS pin check, the handshake and
-  answering a live request over the network are untested on this target (the
-  same client code is covered by the workspace tests on the host).
+- The tablet used a matching pin. Rejection of a wrong pin was not tested
+  on the tablet.
 - The `d8` path of `build-apk.sh` (CI uses `dalvik-exchange`).
 - Keystore calls are off the UI thread now (`MainActivity` runs `Native.init`
   and `Native.view()` on one worker thread and draws the result on the UI
@@ -398,9 +410,7 @@ In the sandbox, 2026-11-04:
   checked.
 - Screen sizes, dark mode, rotation (the activity handles `configChanges`
   itself and redraws from the model).
-- `Remove`, `Mark seen` and `Undo` buttons were never tapped; the answer path is
-  tested at the bridge level for refusals only (there is no daemon in the unit
-  tests), not for a successful answer.
+- Removing a paired machine on the tablet.
 - Play Store requirements (64-bit, signing, 16 KiB pages for a `targetSdk` 35
   or later app).
 

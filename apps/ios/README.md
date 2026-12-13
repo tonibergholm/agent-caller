@@ -164,3 +164,20 @@ new request (it was not looked at; the answer after the relaunch shows the
 connection came back). The old-class Keychain item replacement described
 above (needs a secret stored by a build from before that change). A release
 build, and a physical device with `ios:dev`.
+
+## iPad mini check
+
+On 2026-12-13 an iPad mini (5th generation, iPadOS 26.7.3) ran a debug
+build from `f47066b2` signed with a Personal Team and a development bundle
+identifier. The tablet paired from the clipboard with an isolated macOS
+daemon over Tailscale. After Xcode terminated and relaunched the app, the
+daemon accepted a new connection from the same client without re-pairing.
+
+With a [OnePlus Pad Go](../../docs/android.md#oneplus-pad-go-check) also
+connected, the user chose Green on the iPad. A local test producer received
+Green and acknowledged it. The OnePlus showed **Answered from another
+inbox**. Both tablets reconnected after the daemon restarted.
+
+This verified reconnection at the daemon. The iPad’s own Online label,
+receipt text, clipboard clearing, replacement of an older Keychain item
+and a release build were not verified.
