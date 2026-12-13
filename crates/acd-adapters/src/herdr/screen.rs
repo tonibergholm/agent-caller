@@ -1211,6 +1211,22 @@ pub fn codex_cancel_tail(screen: &str, command: &str) -> bool {
         }
     }
     pop_blanks(&mut rows);
+    // Codex 0.177.4 frames the composer and repeats the command on a Ran row.
+    // Keep this layout separate so partial redraws cannot mix the two formats.
+    let canceled = format!("✗ You canceled the request to run {command}");
+    let interrupted = "■ Conversation interrupted - use /feedback if something went wrong";
+    if let [.., cancel, ran, "", stop, "", top, draft, bottom, model, shortcuts] = rows.as_slice()
+        && shortcuts.starts_with("  ← for agents · ? for shortcuts")
+    {
+        return *cancel == canceled
+            && *ran == format!("    ▸ Ran {command} (exit 1)")
+            && *stop == interrupted
+            && is_solid_rule(top)
+            && top == bottom
+            && draft.starts_with("› ")
+            && model.starts_with("  ")
+            && !model.trim().is_empty();
+    }
     // Composer footer: optional shortcuts row, then the model line.
     if rows.last().is_some_and(|r| r.trim() == "? for shortcuts") {
         rows.pop();
@@ -1226,7 +1242,7 @@ pub fn codex_cancel_tail(screen: &str, command: &str) -> bool {
         _ => return false,
     }
     pop_blanks(&mut rows);
-    if rows.pop() != Some("■ Conversation interrupted - use /feedback if something went wrong") {
+    if rows.pop() != Some(interrupted) {
         return false;
     }
     pop_blanks(&mut rows);
@@ -1240,7 +1256,7 @@ pub fn codex_cancel_tail(screen: &str, command: &str) -> bool {
         rows.pop();
     }
     pop_blanks(&mut rows);
-    rows.pop() == Some(format!("✗ You canceled the request to run {command}").as_str())
+    rows.pop() == Some(canceled.as_str())
 }
 
 #[cfg(test)]
@@ -1257,6 +1273,24 @@ mod cancel_tail_tests {
 
     fn cmd(run: u8) -> String {
         format!("touch /tmp/ace2e/x-fx-run{run}.txt")
+    }
+
+    #[test]
+    fn framed_codex_cancellation_requires_the_exact_command_and_complete_tail() {
+        let s = fixture("codex-0.177.4-cancel-visible.txt");
+        let command = "touch /tmp/ac-test/deny2";
+        assert!(codex_cancel_tail(&s, command));
+        for bad in [
+            s.replacen(command, "other", 1),
+            s.replace("▸ Ran touch", "▸ Ran other"),
+            s.replace("(exit 1)", "(exit 0)"),
+            s.replacen("──", "xx", 1),
+            s.replace("› Ask", "› wrapped\n  Ask"),
+            s.replace("■ Conversation", "extra\n■ Conversation"),
+            format!("{s}  extra"),
+        ] {
+            assert!(!codex_cancel_tail(&bad, command), "{bad}");
+        }
     }
 
     #[test]
