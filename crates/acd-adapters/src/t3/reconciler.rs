@@ -266,10 +266,15 @@ async fn run(cfg: SyncConfig, core: Arc<Core>, shared: Arc<Shared>) {
                 backoff = (backoff * 2).min(cfg.timing.backoff_max);
             }
             Ok((conn, mut events)) => {
-                let synced = s.serve(conn, &mut events).await;
-                if synced {
+                // Shell sync can succeed just before a thread snapshot drops
+                // the connection. Only a stable session earns a fast retry.
+                let connected = Instant::now();
+                let synced = s.serve(conn.clone(), &mut events).await;
+                if synced && connected.elapsed() >= cfg.timing.backoff_max {
                     backoff = cfg.timing.backoff_start;
                 }
+                let reason = conn.closed().await;
+                tracing::warn!(reason, retry_ms = backoff.as_millis() as u64, "T3 disconnected");
                 s.connection_lost();
                 sleep(backoff).await;
                 backoff = (backoff * 2).min(cfg.timing.backoff_max);
@@ -330,6 +335,12 @@ enum Discovery {
     /// `relearn_after`, or at once when the entry of an idle thread changes
     /// or the shell names another provider thread.
     NotLoaded {
+        provider_thread: Option<String>,
+        at: Instant,
+    },
+    /// A lost connection before discovery completed. Shell metadata churn
+    /// must not immediately trigger the same expensive snapshot again.
+    Interrupted {
         provider_thread: Option<String>,
         at: Instant,
     },
@@ -629,6 +640,12 @@ impl Reconciler {
         self.streams.clear();
         for t in self.threads.values_mut() {
             if t.class == Some(Class::Discovery) {
+                if !matches!(t.discovery, Discovery::Known { .. }) {
+                    t.discovery = Discovery::Interrupted {
+                        provider_thread: t.shell.as_ref().and_then(|s| s.active_provider_thread_id.clone()),
+                        at: Instant::now(),
+                    };
+                }
                 t.detail = None;
                 t.cursor = None;
             }
@@ -1087,6 +1104,9 @@ impl Reconciler {
                 Discovery::NotLoaded {
                     provider_thread, ..
                 } => !working || shell.active_provider_thread_id != *provider_thread,
+                Discovery::Interrupted { provider_thread, .. } => {
+                    shell.active_provider_thread_id != *provider_thread
+                }
                 Discovery::Known { provider_thread } => {
                     shell.active_provider_thread_id.as_deref() != Some(provider_thread.as_str())
                 }
@@ -1526,7 +1546,7 @@ impl Reconciler {
             && t.stream.is_none()
             && match &t.discovery {
                 Discovery::Unknown => true,
-                Discovery::NotLoaded { at, .. } => {
+                Discovery::NotLoaded { at, .. } | Discovery::Interrupted { at, .. } => {
                     now.duration_since(*at) >= self.timing.relearn_after
                 }
                 Discovery::Known { .. } => false,
