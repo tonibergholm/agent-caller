@@ -1326,7 +1326,9 @@ server code and fixtures only.
   `unknown`. acd resumes with exponential backoff from 500 ms to 30 s.
   Shell sync resets the delay only if the connection lasted at least 30 s.
   An interrupted discovery counts as a lookup for the 60 s retry interval.
-  Working and request streams bypass that discovery delay.
+  If a frame exceeds the size limit, its stream id is unavailable. Suspend
+  the one in-flight optional discovery until the provider thread changes
+  or acd restarts. Working and request streams bypass both restrictions.
 
 **State mapping.** An agent is `needs_you` exactly when its shell entry has
 `pendingRuntimeRequest != null`. While a request is pending the status

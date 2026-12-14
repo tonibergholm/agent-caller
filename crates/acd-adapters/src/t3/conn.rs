@@ -43,6 +43,7 @@ const EVENTS_CAPACITY: usize = 256;
 /// the full thread snapshot, and busy threads exceed 16 MiB (a real one was
 /// 23.7 MB), so a smaller cap dropped the connection on every discovery pass.
 const MAX_MESSAGE: usize = 256 * 1024 * 1024;
+pub(super) const SIZE_LIMIT: &str = "T3 WebSocket capacity exceeded";
 /// The cap before 256 MiB; a message above it is logged (size only).
 const OLD_MAX_MESSAGE: usize = 16 * 1024 * 1024;
 /// A busy reader holds off the pong deadline for at most
@@ -483,7 +484,12 @@ async fn reader(mut stream: SplitStream<Ws>, core: Arc<Core>, events: mpsc::Send
             // The error and peer close text can contain private payloads.
             Some(Err(e)) => {
                 core.close(match e {
-                    tungstenite::Error::Capacity(_) => "T3 WebSocket capacity exceeded",
+                    tungstenite::Error::Capacity(tungstenite::error::CapacityError::MessageTooLong {
+                        size, max_size,
+                    }) => {
+                        tracing::warn!(bytes = size, limit = max_size, "T3 WebSocket size limit exceeded");
+                        SIZE_LIMIT
+                    }
                     tungstenite::Error::Utf8(_) => "T3 sent invalid UTF-8",
                     tungstenite::Error::Protocol(_) => "T3 WebSocket protocol error",
                     _ => "connection to T3 lost",
