@@ -1526,7 +1526,13 @@ impl Reconciler {
         let Some(t) = self.threads.get_mut(thread_id) else {
             return false;
         };
-        let mut payload = json!({"threadId": thread_id, "requestCompletionMarker": true});
+        // Even a cursor resume can fall back to a snapshot. Ask for the
+        // recent window without opting into compact or deferred items.
+        let mut payload = json!({
+            "threadId": thread_id,
+            "requestCompletionMarker": true,
+            "acceptBoundedSnapshot": true,
+        });
         if let Some(c) = t.cursor {
             payload["afterSequence"] = json!(c);
         }

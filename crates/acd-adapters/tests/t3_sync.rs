@@ -107,6 +107,7 @@ async fn rig_pending(
 async fn approval_opens_an_answerable_request() {
     let r = rig_pending(|t, q| approval_projection(t, q, None), None, "command").await;
     let req = until("pending", || pending(&r, "a")).await;
+    assert_eq!(thread_subs(&r, "a")[0]["acceptBoundedSnapshot"], true);
     assert_eq!(
         (req.kind, req.answer_path, req.status),
         (RequestKind::Permission, AnswerPath::T3, RequestStatus::Open)
@@ -1532,6 +1533,7 @@ async fn detail_and_cursor_survive_a_reconnect() {
     until("s2", || r.shared.sessions.owner("s2")).await;
     let resumed = &thread_subs(&r, "a")[before];
     assert!(resumed.get("afterSequence").is_some(), "{resumed}");
+    assert_eq!(resumed["acceptBoundedSnapshot"], true);
 }
 
 fn root(id: &str, status: &str) -> serde_json::Value {
@@ -2100,6 +2102,7 @@ async fn reconnect_defers_interrupted_discovery_but_not_a_new_request() {
     r.fake.put_thread(root("other", "completed"));
     until("other discovery", || (!thread_subs(&r, "other").is_empty()).then_some(())).await;
     assert_eq!(thread_subs(&r, "large").len(), 1);
+    assert_eq!(thread_subs(&r, "large")[0]["acceptBoundedSnapshot"], true);
     r.fake.set_projection("large", approval_projection("large", "rq", None));
     let mut pending = shell_thread("large", "running", Some(("rq", "command")));
     pending["activeProviderThreadId"] = json!("pt-1");
