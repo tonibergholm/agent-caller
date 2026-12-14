@@ -647,6 +647,24 @@ async fn a_frame_over_the_old_16_mib_cap_keeps_the_connection_and_decodes() {
     assert_eq!(fake.connections(), 1);
 }
 
+#[tokio::test]
+async fn oversized_frame_reports_the_limit_without_waiting_for_the_body() {
+    use tokio::io::AsyncWriteExt;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/ws?orchestrationProtocol=2", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        let (tcp, _) = listener.accept().await.unwrap();
+        let mut ws = tokio_tungstenite::accept_async(tcp).await.unwrap();
+        let mut header = vec![0x81, 127];
+        header.extend_from_slice(&(256_u64 * 1024 * 1024 + 1).to_be_bytes());
+        ws.get_mut().write_all(&header).await.unwrap();
+    });
+    let (conn, _rx) = connect(&url, FAKE_TOKEN, &fast()).await.unwrap();
+    server.await.unwrap();
+    let reason = tokio::time::timeout(Duration::from_secs(2), conn.closed()).await.unwrap();
+    assert_eq!(reason, "T3 WebSocket capacity exceeded");
+}
+
 /// A server that writes one text frame of `body_len` bytes slowly, then a
 /// pong behind it. The frame is written by hand so it is a single frame.
 async fn serve_slow_frame(

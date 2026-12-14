@@ -2076,3 +2076,51 @@ async fn the_token_note_follows_the_clock_and_a_replaced_token() {
     until("cleared", || (t3_message(&r).is_none()).then_some(())).await;
     assert_eq!(t3_state(&r), SourceState::Ok);
 }
+
+#[tokio::test]
+async fn reconnect_defers_interrupted_discovery_but_not_a_new_request() {
+    let fake = FakeT3::start().await;
+    fake.put_thread(root("large", "completed"));
+    // A snapshot that exceeds the JSON depth bound closes the transport
+    // before discovery can learn anything. Keep the fixture small.
+    let mut projection = approval_projection("large", "unused", None);
+    projection["nested"] = (0..130).fold(json!(null), |v, _| serde_json::Value::Array(vec![v]));
+    fake.set_projection("large", projection);
+    let mut timing = fast_timing();
+    timing.relearn_after = Duration::from_secs(60);
+    timing.sync_timeout = Duration::from_secs(10);
+    let r = rig_with(fake, None, timing).await;
+    until("resumed shell", || {
+        (r.fake.connections() >= 2 && t3_state(&r) == SourceState::Ok).then_some(())
+    }).await;
+    // A shell refresh is not evidence that the failing provider changed.
+    let mut refreshed = root("large", "completed");
+    refreshed["title"] = json!("edited");
+    r.fake.put_thread(refreshed);
+    r.fake.put_thread(root("other", "completed"));
+    until("other discovery", || (!thread_subs(&r, "other").is_empty()).then_some(())).await;
+    assert_eq!(thread_subs(&r, "large").len(), 1);
+    r.fake.set_projection("large", approval_projection("large", "rq", None));
+    let mut pending = shell_thread("large", "running", Some(("rq", "command")));
+    pending["activeProviderThreadId"] = json!("pt-1");
+    r.fake.put_thread(pending);
+    until("request bypasses discovery cooldown", || agent(&r, "large")?.pending).await;
+    assert_eq!(thread_subs(&r, "large").len(), 2);
+}
+
+#[tokio::test]
+async fn reconnect_after_short_synced_sessions_backs_off() {
+    let mut timing = fast_timing();
+    timing.backoff_start = Duration::from_millis(100);
+    timing.backoff_max = Duration::from_secs(2);
+    let r = rig_with(FakeT3::start().await, None, timing).await;
+    for n in 1..=3 {
+        until("synced", || {
+            (r.fake.connections() >= n && t3_state(&r) == SourceState::Ok).then_some(())
+        }).await;
+        let lost = tokio::time::Instant::now();
+        r.fake.drop_connections();
+        until("next connection", || (r.fake.connections() > n).then_some(())).await;
+        assert!(lost.elapsed() >= Duration::from_millis(100 << (n - 1)));
+    }
+}

@@ -266,11 +266,16 @@ async fn run(cfg: SyncConfig, core: Arc<Core>, shared: Arc<Shared>) {
                 backoff = (backoff * 2).min(cfg.timing.backoff_max);
             }
             Ok((conn, mut events)) => {
-                let synced = s.serve(conn, &mut events).await;
-                if synced {
+                // Shell sync can succeed just before a thread snapshot drops
+                // the connection. Only a stable session earns a fast retry.
+                let connected = Instant::now();
+                let synced = s.serve(conn.clone(), &mut events).await;
+                if synced && connected.elapsed() >= cfg.timing.backoff_max {
                     backoff = cfg.timing.backoff_start;
                 }
-                s.connection_lost();
+                let reason = conn.closed().await;
+                tracing::warn!(reason, retry_ms = backoff.as_millis() as u64, "T3 disconnected");
+                s.connection_lost(reason == conn::SIZE_LIMIT);
                 sleep(backoff).await;
                 backoff = (backoff * 2).min(cfg.timing.backoff_max);
             }
@@ -338,6 +343,12 @@ enum Discovery {
     },
 }
 
+/// Independent of lookup results from working and request streams.
+enum DiscoveryPause {
+    Until(Instant),
+    Oversized,
+}
+
 struct ThreadState {
     /// The last entry that decoded. An unreadable entry leaves it in place
     /// (it is not identity evidence and does not change the stream class).
@@ -360,6 +371,7 @@ struct ThreadState {
     /// Skipped by every class until then.
     stalled_until: Option<Instant>,
     discovery: Discovery,
+    discovery_pause: Option<DiscoveryPause>,
     /// When a discovery stream last opened for this thread.
     checked_at: Option<Instant>,
     /// Answered request ids (D9).
@@ -385,6 +397,7 @@ impl ThreadState {
             owner: None,
             stalled_until: None,
             discovery: Discovery::Unknown,
+            discovery_pause: None,
             checked_at: None,
             hidden: HashSet::new(),
             ended: HashSet::new(),
@@ -616,7 +629,7 @@ impl Reconciler {
 
     /// Stream ids belong to the dead connection; cursors and detail stay so
     /// resumed streams continue where they were.
-    fn connection_lost(&mut self) {
+    fn connection_lost(&mut self, oversized: bool) {
         self.status(
             SourceState::Degraded,
             Some("connection to T3 lost".to_owned()),
@@ -629,6 +642,13 @@ impl Reconciler {
         self.streams.clear();
         for t in self.threads.values_mut() {
             if t.class == Some(Class::Discovery) {
+                // A rejected frame has no stream id. Pause only the in-flight
+                // optional lookup, never working or request streams.
+                t.discovery_pause = Some(if oversized {
+                    DiscoveryPause::Oversized
+                } else {
+                    DiscoveryPause::Until(Instant::now() + self.timing.relearn_after)
+                });
                 t.detail = None;
                 t.cursor = None;
             }
@@ -1079,6 +1099,11 @@ impl Reconciler {
             .entry(id.clone())
             .or_insert_with(ThreadState::new);
         if t.shell.as_ref() != Some(&shell) {
+            if t.shell.as_ref().is_some_and(|old| {
+                old.active_provider_thread_id != shell.active_provider_thread_id
+            }) {
+                t.discovery_pause = None;
+            }
             // A changed entry retries a null idle thread at once. A working
             // thread's entry changes all the time, so an overflow thread
             // waits for `relearn_after` unless its provider thread changes.
@@ -1522,6 +1547,11 @@ impl Reconciler {
     }
 
     fn eligible(&self, t: &ThreadState, now: Instant) -> bool {
+        match t.discovery_pause {
+            Some(DiscoveryPause::Oversized) => return false,
+            Some(DiscoveryPause::Until(until)) if now < until => return false,
+            _ => {}
+        }
         !t.stalled(now)
             && t.stream.is_none()
             && match &t.discovery {
@@ -1795,6 +1825,37 @@ fn unknown_obs(thread_id: &str, last: Option<&AgentObs>) -> AgentObs {
 mod tests {
     use super::*;
     use std::sync::{Arc, Mutex as StdMutex};
+
+    #[test]
+    fn oversized_discovery_waits_for_a_different_provider_instead_of_polling() {
+        let core = Core::new(acd_core::testing::test_machine(), vec![]);
+        let mut r = Reconciler::new(core, Arc::new(Shared::default()), T3Timing::default());
+        let mut shell = crate::t3::fake::shell_thread("large", "completed", None);
+        shell["activeProviderThreadId"] = json!("pt-1");
+        r.put_shell(ShellThread::decode(&shell).unwrap());
+        r.threads.get_mut("large").unwrap().class = Some(Class::Discovery);
+        r.connection_lost(true);
+        let later = Instant::now() + Duration::from_secs(3600);
+        shell["title"] = json!("edited");
+        r.put_shell(ShellThread::decode(&shell).unwrap());
+        assert!(!r.eligible(&r.threads["large"], later));
+        // A priority stream with no native session id updates the lookup
+        // state, but cannot lift the size restriction on optional discovery.
+        shell["status"] = json!("running");
+        r.put_shell(ShellThread::decode(&shell).unwrap());
+        let t = r.threads.get_mut("large").unwrap();
+        t.class = Some(Class::Working);
+        let projection = crate::t3::fake::approval_projection("large", "unused", None);
+        t.detail = Some(ThreadDetail::from_projection(&projection).0);
+        r.publish_owner("large");
+        r.connection_lost(false);
+        shell["status"] = json!("completed");
+        r.put_shell(ShellThread::decode(&shell).unwrap());
+        assert!(!r.eligible(&r.threads["large"], later));
+        shell["activeProviderThreadId"] = json!("pt-2");
+        r.put_shell(ShellThread::decode(&shell).unwrap());
+        assert!(r.eligible(&r.threads["large"], later));
+    }
 
     /// The setup docs say `--token-only`: T3's default output is several
     /// lines (its CLI's `formatIssuedSession`), which acd cannot use.
