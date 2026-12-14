@@ -1239,10 +1239,11 @@ Evidence: gate 3, a live check on T3 `v0.0.46-nightly.20261008.2801`
 - `Ping` gets `Pong`. The server never pings, so acd does. A server
   shutdown closes sockets with code 1001.
 - acd accepts messages and frames up to 256 MiB (and logs at info any
-  message over 16 MiB, size only). A thread stream starts with
-  the full thread snapshot, and a busy thread exceeds 16 MiB (one real
-  snapshot was 23.7 MB), so a lower cap dropped the connection on every
-  discovery pass.
+  message over 16 MiB, size only). On initial and resumed thread subscriptions,
+  acd requests a recent history window (`acceptBoundedSnapshot: true`).
+  It does not opt into compact or deferred items. The same decoder accepts
+  full snapshots from servers that ignore the flag. The byte limit still
+  applies because a history window does not guarantee a maximum size.
 
 **Visibility.** The shell lists every thread, including subagent threads
 and ones the user has put away. acd shows a thread only when all hold:
