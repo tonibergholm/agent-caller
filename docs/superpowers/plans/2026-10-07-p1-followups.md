@@ -515,6 +515,14 @@ Historical flakes, not reproduced in the 2026-10 audit:
   socket" message was missing and a worker panicked at
   `acd-core/src/tls.rs:430`. It passed on rerun. The daemon may have exited on
   a TLS setup error before the socket check.
+- Dependabot batch, 2026-12-14 (lockfile-only PRs; the same job passed on a
+  second run of the same commit): `crates/acd/tests/hooks_cli.rs`
+  `a_dead_server_task_exits_1_so_the_supervisor_restarts_acd` failed twice on
+  Ubuntu (PR #200, PR #212) with "acd exited before binding its local socket"
+  (line 1922), and `a_panic_exits_with_70_so_the_supervisor_restarts_acd`
+  failed once on Ubuntu (PR #208, line 1985).
+  `queued_holds_cannot_delay_a_due_timer_past_one_batch` (listed above) failed
+  once on macOS (PR #202, `hooks_bounds.rs:299`).
 - Sandbox-only failures (special mode bits and `ps` are not honoured, and
   permission-error tests fail as root); they pass outside:
   `secrets::tests::repair_mode_clears_special_bits_and_reports_them`,
