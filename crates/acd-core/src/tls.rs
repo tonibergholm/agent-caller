@@ -110,7 +110,8 @@ impl KeyFiles {
 }
 
 pub fn generate(common_name: &str) -> KeyFiles {
-    let key = rcgen::KeyPair::generate().expect("P-256 key generation");
+    // rcgen 0.14.12 defaults to P-384; the pinned verifier below only offers ECDSA P-256.
+    let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).expect("P-256 key generation");
     let mut params = rcgen::CertificateParams::new(Vec::<String>::new()).expect("empty SAN list");
     params
         .distinguished_name
