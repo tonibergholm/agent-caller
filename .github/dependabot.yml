@@ -39,3 +39,7 @@ updates:
       - /apps/ios
     patterns: ["*"]
     multi-ecosystem-group: tauri
+    # svelte-check does not yet accept TypeScript 7.0.x as a peer.
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
