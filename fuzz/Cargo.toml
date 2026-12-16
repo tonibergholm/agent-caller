@@ -28,7 +28,7 @@ async-trait = "0.1"
 axum = "0.8"
 hyper-util = { version = "0.1", default-features = false, features = ["tokio", "service"] }
 chrono = "0.4"
-jsonschema = { version = "0.58", default-features = false }
+jsonschema = { version = "0.66", default-features = false }
 
 [workspace]
 
