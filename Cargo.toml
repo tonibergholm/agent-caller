@@ -30,7 +30,7 @@ gethostname = "1"
 getrandom = "0.4"
 hyper = { version = "1", default-features = false, features = ["http1", "server"] }
 hyper-util = { version = "0.1", default-features = false, features = ["tokio", "service"] }
-jsonschema = { version = "0.61", default-features = false }
+jsonschema = { version = "0.66", default-features = false }
 libc = "0.2"
 regex = "1"
 rcgen = { version = "0.14.10", default-features = false, features = ["crypto", "ring", "pem"] }
