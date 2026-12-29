@@ -564,12 +564,15 @@ mod tests {
         assert_eq!(card["agent"]["pending"]["answer_path"], "none");
     }
 
+    // The 5 MiB screen above covers MAX_LINE. Use a smaller byte budget to exercise each field.
+    const TEST_LINE: usize = 8 * 1024;
+
     #[test]
     fn a_card_whose_detail_was_cut_is_not_answerable() {
         let mut a = agent("a1", "fix tests", None);
-        a.pending.as_mut().unwrap().detail = "é".repeat(5 * 1024 * 1024 / 2 + 7);
+        a.pending.as_mut().unwrap().detail = "é".repeat(TEST_LINE);
         let v = view(vec![card(a), card(agent("a2", "small", None))]);
-        let out = line(&v, MAX_LINE);
+        let out = line(&v, TEST_LINE);
         let c = first_card(&out);
         assert!(c["agent"]["pending"]["detail"].as_str().unwrap().ends_with(TRUNCATED));
         assert_read_only(c);
@@ -582,8 +585,8 @@ mod tests {
     #[test]
     fn a_card_whose_option_label_was_cut_is_not_answerable() {
         let mut a = agent("a1", "fix tests", None);
-        a.pending.as_mut().unwrap().options[0].label = "é".repeat(5 * 1024 * 1024 / 2);
-        let out = line(&view(vec![card(a)]), MAX_LINE);
+        a.pending.as_mut().unwrap().options[0].label = "é".repeat(TEST_LINE);
+        let out = line(&view(vec![card(a)]), TEST_LINE);
         assert!(first_card(&out)["agent"]["pending"]["options"][0]["label"].as_str().unwrap().ends_with(TRUNCATED));
         assert_read_only(first_card(&out));
     }
@@ -608,9 +611,9 @@ mod tests {
 
     #[test]
     fn a_free_text_question_whose_text_was_cut_stops_taking_free_text() {
-        let c = question_card(&"é".repeat(5 * 1024 * 1024 / 2 + 7), "Yes");
+        let c = question_card(&"é".repeat(TEST_LINE), "Yes");
         assert!(c.free_text_answerable, "starts answerable");
-        let out = line(&view(vec![c]), MAX_LINE);
+        let out = line(&view(vec![c]), TEST_LINE);
         let q = &first_card(&out)["agent"]["pending"]["questions"][0];
         assert!(q["text"].as_str().unwrap().ends_with(TRUNCATED));
         assert_read_only(first_card(&out));
@@ -618,9 +621,9 @@ mod tests {
 
     #[test]
     fn a_question_option_label_that_was_cut_makes_the_card_read_only() {
-        let c = question_card("Pick one", &"é".repeat(5 * 1024 * 1024 / 2 + 7));
+        let c = question_card("Pick one", &"é".repeat(TEST_LINE));
         assert!(c.free_text_answerable && c.answerable);
-        let out = line(&view(vec![c]), MAX_LINE);
+        let out = line(&view(vec![c]), TEST_LINE);
         let l = &first_card(&out)["agent"]["pending"]["questions"][0]["options"][0]["label"];
         assert!(l.as_str().unwrap().ends_with(TRUNCATED));
         assert_read_only(first_card(&out));
@@ -647,10 +650,11 @@ mod tests {
 
     #[test]
     fn a_cut_title_or_screen_alone_keeps_the_card_answerable() {
-        let mut a = agent("a1", &"t".repeat(5 * 1024 * 1024 / 2), Some(&"é".repeat(5 * 1024 * 1024 / 2)));
+        let mut a = agent("a1", &"t".repeat(TEST_LINE), Some(&"é".repeat(TEST_LINE)));
         a.pending.as_mut().unwrap().detail = "npm test".into();
-        let out = line(&view(vec![card(a)]), MAX_LINE);
+        let out = line(&view(vec![card(a)]), TEST_LINE);
         let c = first_card(&out);
+        assert!(c["agent"]["title"].as_str().unwrap().ends_with(TRUNCATED));
         assert!(c["agent"]["pending"]["raw_screen"].as_str().unwrap().ends_with(TRUNCATED));
         assert_eq!(c["answerable"], true);
         assert_eq!(c["agent"]["pending"]["answer_path"], "hook");
