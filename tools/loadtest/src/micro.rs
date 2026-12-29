@@ -26,7 +26,9 @@ pub fn run() {
     // IdemCache::begin cost by fill (it scans every entry to expire old ones).
     println!("\nidempotency cache: begin()+finish() of one new command at a given fill");
     println!("{:>10} {:>12}", "entries", "us/command");
-    let mut c = IdemCache::new(Duration::from_secs(900));
+    // No per-client quota: with the default limits one client stops at 4096
+    // entries, and the rows above that would time refusals.
+    let mut c = IdemCache::with_capacity(Duration::from_secs(900), acd_core::IDEM_CAPACITY);
     let now = Instant::now();
     let mut n = 0u64;
     for target in [100, 1000, 4000, 8000, 12000, 16000] {
