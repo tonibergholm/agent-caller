@@ -475,6 +475,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_stale_socket_this_tool_recorded_is_replaced() {
+        let _no_children = crate::CHILDREN.read().unwrap();
         let d = scratch("stale");
         crate::workdir::claim(&d.join("run")).unwrap();
         let sock = d.join("run/acd.sock");
@@ -502,6 +503,7 @@ mod tests {
 
     #[test]
     fn shutdown_removes_the_socket_and_record_it_created() {
+        let _no_children = crate::CHILDREN.read().unwrap();
         let d = scratch("release");
         crate::workdir::claim(&d.join("run")).unwrap();
         let run_dir = d.join("run");
@@ -515,6 +517,7 @@ mod tests {
 
     #[test]
     fn two_concurrent_starts_over_one_stale_record_leave_exactly_one_host() {
+        let _no_children = crate::CHILDREN.read().unwrap();
         let d = scratch("race");
         let run_dir = d.join("run");
         crate::workdir::claim(&run_dir).unwrap();
