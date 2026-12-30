@@ -44,10 +44,17 @@ jobs:
       # Qt 6 declarative tools for clients/omarchy/tests/run-qml.sh (qmllint and
       # the headless Panel tests). If these packages disappear from the runner
       # image this step fails loudly rather than skipping the QML checks.
+      # The runner's Azure mirror takes seconds, but sometimes sends 100 kB/s and
+      # the job hits its limit. apt changes mirror on errors only, so after a
+      # minute drop that mirror. Finished downloads are kept, and with
+      # --download-only the timeout cannot interrupt dpkg.
       - if: matrix.os == 'ubuntu-latest'
         run: |
+          packages="qt6-declarative-dev qt6-declarative-dev-tools qml6-module-qtqml qml6-module-qttest qml6-module-qtquick qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-controls qml6-module-qtqml-workerscript"
           sudo apt-get update
-          sudo apt-get install -y qt6-declarative-dev qt6-declarative-dev-tools qml6-module-qtqml qml6-module-qttest qml6-module-qtquick qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-controls qml6-module-qtqml-workerscript
+          sudo timeout 60 apt-get install -y --download-only $packages ||
+            sudo sed -i '/azure\.archive\.ubuntu\.com/d' /etc/apt/apt-mirrors.txt
+          sudo apt-get install -y $packages
       - if: matrix.os == 'ubuntu-latest'
         run: clients/omarchy/tests/run-qml.sh
       - if: matrix.os == 'ubuntu-latest'

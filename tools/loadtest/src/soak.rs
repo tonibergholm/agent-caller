@@ -278,12 +278,14 @@ mod tests {
 
     #[test]
     fn a_running_child_is_alive() {
+        let _children = crate::CHILDREN.write().unwrap();
         let mut p = proc_with(&mut Command::new("cat"));
         assert!(check_alive(&mut p).is_ok());
     }
 
     #[test]
     fn an_exited_child_fails_the_run() {
+        let _children = crate::CHILDREN.write().unwrap();
         let mut p = proc_with(Command::new("sh").args(["-c", "exit 3"]));
         // Reap it so the exit is certain; try_wait then reports the status.
         p.child.as_mut().unwrap().wait().unwrap();

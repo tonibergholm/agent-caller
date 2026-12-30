@@ -14,6 +14,11 @@ mod rng;
 mod soak;
 mod workdir;
 
+/// A new child holds a copy of every open descriptor until it execs. Tests that start one take
+/// this for writing; tests that need a closed socket or lock to be gone take it for reading.
+#[cfg(test)]
+static CHILDREN: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
 #[tokio::main]
 async fn main() {
     let argv: Vec<String> = std::env::args().skip(1).collect();
