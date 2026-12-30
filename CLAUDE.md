@@ -31,7 +31,7 @@ protocol. The reference client is a Tauri menubar app for macOS.
   workspace.
 - `apps/ios/`: iOS shell (`apps/ios/src-tauri`) for the foreground inbox over Tailscale. Own Cargo workspace, like `app/src-tauri`.
 - `apps/android/`: Android shell (Rust + JNI + a Java activity, no Tauri) for the foreground inbox over Tailscale. Own Cargo workspace. See `docs/android.md`; its tests are `just android-test`, not part of the root workspace.
-- `fuzz/`: cargo-fuzz targets for the parsers that read untrusted bytes (not in CI).
+- `fuzz/`: cargo-fuzz targets for the parsers that read untrusted bytes (CI type-checks them but does not run them).
 - `tests/fixtures/`: recorded herdr screens and other fixtures.
 - `tests/redteam/`: Python reproducers for the red-team findings (not run in CI).
 - `scripts/`: install, version check, release notes and `portability-check.sh`.
@@ -80,7 +80,8 @@ CI runs the workspace tests and clippy on Ubuntu and macOS, and the app
 on macOS. The CI `portability` job (`just portability-check`) type-checks the client
 crates for Windows and Android; a unix-only call on their paths fails it.
 The `android-apk` job runs the Android shell's tests and clippy, builds the
-debug APK and starts it on an x86_64 emulator.
+debug APK and starts it on an x86_64 emulator. The `tools` job type-checks `fuzz/`
+and runs the `tools/loadtest` tests; both are outside the root workspace.
 A workspace change is ready when both workspace commands pass.
 A change under `app/` also needs `npm run verify`. On Linux, report that
 check as pending for CI.
