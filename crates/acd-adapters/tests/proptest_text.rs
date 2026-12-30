@@ -22,20 +22,15 @@ use proptest_support::check;
 use serde_json::{Value, json};
 
 fn any_char() -> impl Strategy<Value = char> {
-    prop_oneof![
-        8 => proptest::char::range('a', 'z'),
-        3 => proptest::char::range(' ', '~'),
-        2 => Just('\n'),
-        1 => Just('\t'),
-        1 => Just('\\'),
-        1 => proptest::char::range('\u{0}', '\u{1f}'),
-        1 => proptest::char::range('\u{7f}', '\u{9f}'),
-        2 => proptest::sample::select(vec![
-            '\u{061C}', '\u{200E}', '\u{202A}', '\u{202E}', '\u{2066}', '\u{2069}', '\u{2028}',
-            '\u{2029}', '\u{200B}', '\u{200D}', '\u{FEFF}', '\u{34f}', '👩', 'é',
-        ]),
-        1 => any::<char>(),
-    ]
+    // A single character strategy avoids a union tree for every character of a long command.
+    proptest::char::CharStrategy::new_borrowed(
+        &[
+            '\n', '\t', '\\', '\u{061C}', '\u{200E}', '\u{202A}', '\u{202E}', '\u{2066}',
+            '\u{2069}', '\u{2028}', '\u{2029}', '\u{200B}', '\u{200D}', '\u{FEFF}', '\u{34f}', '👩', 'é',
+        ],
+        &['a'..='z', ' '..='~'],
+        &['\0'..='\u{1f}', '\u{7f}'..='\u{9f}', '\0'..=char::MAX],
+    )
 }
 
 fn text_of(len: impl Into<prop::collection::SizeRange>) -> impl Strategy<Value = String> {
@@ -159,13 +154,12 @@ fn a_bash_card_shows_the_exact_command_or_is_read_only() {
 
 #[test]
 fn the_cut_boundary_is_exact_for_plain_text() {
-    check("bash_cut_boundary", 120, 3990usize..4010, |n| {
+    for n in 3990..4010 {
         let o = permission("Bash", json!({ "command": "a".repeat(n) }));
         // "$ " plus the command is the whole detail.
-        prop_assert_eq!(read_only(&o), n + 2 > DETAIL_CHARS, "n = {}", n);
-        prop_assert_eq!(as_request(&o).is_answerable(), n + 2 <= DETAIL_CHARS);
-        Ok(())
-    });
+        assert_eq!(read_only(&o), n + 2 > DETAIL_CHARS, "n = {n}");
+        assert_eq!(as_request(&o).is_answerable(), n + 2 <= DETAIL_CHARS, "n = {n}");
+    }
 }
 
 /// The inverse of the display escape for one non-command line, whose text is
