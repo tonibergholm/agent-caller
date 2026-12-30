@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap};
 use std::net::IpAddr;
 use std::time::{Duration, Instant};
 
@@ -104,6 +104,24 @@ pub struct IdemCache {
     ttl: Duration,
     limits: IdemLimits,
     entries: HashMap<(String, String), Entry>,
+    /// Finished entries by age, so expiry visits only what has expired.
+    done: BTreeSet<(Instant, (String, String))>,
+    /// Entries held per `client.id`, and per origin. A count of zero is removed.
+    clients: HashMap<String, usize>,
+    origins: HashMap<Origin, OriginUse>,
+}
+
+#[derive(Default)]
+struct OriginUse {
+    entries: usize,
+    clients: HashMap<String, usize>,
+}
+
+fn uncount(counts: &mut HashMap<String, usize>, client: &str) {
+    if let Some(n) = counts.get_mut(client) {
+        *n -= 1;
+        if *n == 0 { counts.remove(client); }
+    }
 }
 
 impl IdemCache {
@@ -131,7 +149,37 @@ impl IdemCache {
     }
 
     pub fn with_limits(ttl: Duration, limits: IdemLimits) -> Self {
-        Self { ttl, limits, entries: HashMap::new() }
+        Self {
+            ttl,
+            limits,
+            entries: HashMap::new(),
+            done: BTreeSet::new(),
+            clients: HashMap::new(),
+            origins: HashMap::new(),
+        }
+    }
+
+    /// Adds an entry under a free key. Every insert and removal goes through
+    /// `insert` and `remove`, which keep the counts and `done` exact.
+    fn insert(&mut self, key: (String, String), e: Entry) {
+        *self.clients.entry(key.0.clone()).or_default() += 1;
+        let origin = self.origins.entry(e.origin).or_default();
+        origin.entries += 1;
+        *origin.clients.entry(key.0.clone()).or_default() += 1;
+        if let State::Done { at, .. } = &e.state { self.done.insert((*at, key.clone())); }
+        self.entries.insert(key, e);
+    }
+
+    fn remove(&mut self, key: &(String, String)) -> Option<Entry> {
+        let e = self.entries.remove(key)?;
+        uncount(&mut self.clients, &key.0);
+        if let Some(origin) = self.origins.get_mut(&e.origin) {
+            origin.entries -= 1;
+            uncount(&mut origin.clients, &key.0);
+            if origin.entries == 0 { self.origins.remove(&e.origin); }
+        }
+        if let State::Done { at, .. } = &e.state { self.done.remove(&(*at, key.clone())); }
+        Some(e)
     }
 
     /// `begin_from` for the local socket.
@@ -140,11 +188,9 @@ impl IdemCache {
     }
 
     pub fn begin_from(&mut self, client: &str, origin: Origin, id: &str, hash: [u8; 32], now: Instant) -> Begin {
-        let ttl = self.ttl;
-        self.entries.retain(|_, e| match &e.state {
-            State::Done { at, .. } => now.duration_since(*at) < ttl,
-            State::Pending(_) => true,
-        });
+        while self.done.first().is_some_and(|(at, _)| now.duration_since(*at) >= self.ttl) {
+            if let Some((_, key)) = self.done.pop_first() { self.remove(&key); }
+        }
         let key = (client.to_string(), id.to_string());
         if let Some(e) = self.entries.get(&key) {
             if e.hash != hash { return Begin::Mismatch; }
@@ -155,7 +201,7 @@ impl IdemCache {
         }
         if !self.admits(client, origin) { return Begin::Full; }
         let (tx, _rx) = watch::channel(None);
-        self.entries.insert(key, Entry { hash, origin, state: State::Pending(tx) });
+        self.insert(key, Entry { hash, origin, state: State::Pending(tx) });
         Begin::Run
     }
 
@@ -176,36 +222,95 @@ impl IdemCache {
     fn admits(&self, client: &str, origin: Origin) -> bool {
         let l = &self.limits;
         if self.entries.len() >= l.capacity { return false; }
-        let (mut by_client, mut by_origin, mut network) = (0, 0, 0);
-        let mut ids: HashSet<&str> = HashSet::new();
-        for ((c, _), e) in &self.entries {
-            if matches!(e.origin, Origin::Net(_)) { network += 1; }
-            if c == client { by_client += 1; }
-            if e.origin == origin {
-                by_origin += 1;
-                ids.insert(c);
-            }
-        }
-        if by_client >= l.per_client { return false; }
+        if self.clients.get(client).copied().unwrap_or(0) >= l.per_client { return false; }
+        let held = |o: &Origin| self.origins.get(o).map_or(0, |u| u.entries);
         match origin {
-            Origin::Local => by_origin < l.local,
+            Origin::Local => held(&origin) < l.local,
             Origin::Net(_) => {
-                network < l.network
-                    && by_origin < l.per_source
-                    && (ids.contains(client) || ids.len() < l.client_ids_per_source)
+                let ids = self.origins.get(&origin).map(|u| &u.clients);
+                self.entries.len() - held(&Origin::Local) < l.network
+                    && held(&origin) < l.per_source
+                    && (ids.is_some_and(|ids| ids.contains_key(client))
+                        || ids.map_or(0, HashMap::len) < l.client_ids_per_source)
             }
         }
     }
 
     pub fn finish(&mut self, client: &str, id: &str, result: CommandResult, cacheable: bool, now: Instant) {
         let key = (client.to_string(), id.to_string());
-        let Some(e) = self.entries.remove(&key) else { return };
+        let Some(e) = self.remove(&key) else { return };
         let (hash, origin) = (e.hash, e.origin);
         if let State::Pending(tx) = e.state {
             let _ = tx.send(Some(result.clone()));
         }
         if cacheable {
-            self.entries.insert(key, Entry { hash, origin, state: State::Done { result, at: now } });
+            self.insert(key, Entry { hash, origin, state: State::Done { result, at: now } });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Recounts every entry and compares: a count that drifts would admit past
+    /// a quota or refuse for good.
+    fn check(c: &IdemCache) {
+        let (mut done, mut clients) = (BTreeSet::new(), HashMap::<String, usize>::new());
+        let mut origins = HashMap::<Origin, HashMap<String, usize>>::new();
+        for (k, e) in &c.entries {
+            *clients.entry(k.0.clone()).or_default() += 1;
+            *origins.entry(e.origin).or_default().entry(k.0.clone()).or_default() += 1;
+            if let State::Done { at, .. } = &e.state { done.insert((*at, k.clone())); }
+        }
+        assert_eq!(c.done, done);
+        assert_eq!(c.clients, clients);
+        assert_eq!(c.origins.len(), origins.len());
+        for (o, ids) in &origins {
+            assert_eq!(c.origins[o].entries, ids.values().sum::<usize>());
+            assert_eq!(&c.origins[o].clients, ids);
+        }
+    }
+
+    #[test]
+    fn a_zero_client_quota_admits_nobody() {
+        let limits = IdemLimits { per_client: 0, ..IdemLimits::default() };
+        let mut c = IdemCache::with_limits(Duration::from_secs(10), limits);
+        assert!(matches!(c.begin("new", "1", [0; 32], Instant::now()), Begin::Full));
+    }
+
+    #[test]
+    fn counts_match_the_entries_through_refusal_repeat_finish_and_expiry() {
+        let ttl = Duration::from_secs(10);
+        let limits = IdemLimits { capacity: 12, network: 8, local: 4, per_client: 4, per_source: 5, client_ids_per_source: 2 };
+        let mut c = IdemCache::with_limits(ttl, limits);
+        let t0 = Instant::now();
+        let mut x = 1u32;
+        for step in 0..20_000u64 {
+            x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let r = (x >> 8) as usize;
+            // Mostly forward, sometimes back: `now` is the caller's.
+            let now = t0 + Duration::from_millis(step * 200 + (r % 5) as u64 * 900);
+            let (client, id) = (format!("c{}", r % 4), format!("i{}", r / 4 % 6));
+            let origin = match r / 24 % 4 {
+                0 => Origin::Local,
+                n => Origin::Net(IpAddr::from([10, 0, 0, n as u8])),
+            };
+            if (r / 96).is_multiple_of(3) {
+                // Also finishes ids that are unknown or already finished.
+                c.finish(&client, &id, CommandResult::ok(&id), !(r / 288).is_multiple_of(4), now);
+            } else {
+                let _ = c.begin_from(&client, origin, &id, [0; 32], now);
+            }
+            check(&c);
+        }
+        // Finish what is still running, then let everything expire.
+        let pending: Vec<_> = c.entries.keys().cloned().collect();
+        let end = t0 + Duration::from_secs(5000);
+        for (client, id) in pending { c.finish(&client, &id, CommandResult::ok(&id), true, end); }
+        assert!(matches!(c.begin("last", "1", [0; 32], end + ttl), Begin::Run));
+        c.finish("last", "1", CommandResult::ok("1"), false, end + ttl);
+        check(&c);
+        assert!(c.entries.is_empty() && c.clients.is_empty() && c.origins.is_empty() && c.done.is_empty());
     }
 }
