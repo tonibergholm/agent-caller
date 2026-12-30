@@ -23,7 +23,7 @@ pub fn run() {
             t = Instant::now();
         }
     }
-    // IdemCache::begin cost by fill (it scans every entry to expire old ones).
+    // IdemCache::begin cost by fill. It should stay flat.
     println!("\nidempotency cache: begin()+finish() of one new command at a given fill");
     println!("{:>10} {:>12}", "entries", "us/command");
     // No per-client quota: with the default limits one client stops at 4096

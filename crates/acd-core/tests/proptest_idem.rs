@@ -178,7 +178,7 @@ fn a_source_that_fills_its_own_quota_pushes_nothing_out_and_blocks_no_other_sour
         prop_assert!(matches!(c.begin("local-client", "new-l", [2; 32], now), Begin::Run));
         Ok(())
     };
-    // Each admission scans the table. Exercise the full default once and vary the sources on a smaller table.
+    // Exercise the full default once and vary the sources on a smaller table.
     check_quota(IdemCache::new(TTL), IdemLimits::default().per_source, 39, 1, 3).unwrap();
     check("idem_one_source", 12, (1usize..40, 1u8..40, 1usize..4), |(b_count, host, ids)| {
         let limits = IdemLimits { per_source: 64, ..IdemLimits::default() };

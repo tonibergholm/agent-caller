@@ -539,19 +539,19 @@ fn status_never_sends_the_token_over_tcp() {
     let squatter = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = squatter.local_addr().unwrap().port();
     squatter.set_nonblocking(true).unwrap();
-    let (done, exited) = std::sync::mpsc::channel();
+    let (running, exited) = std::sync::mpsc::channel::<()>();
     // Completes the WebSocket handshake, so an old client would go on to send hello.
     let thread = std::thread::spawn(move || {
         let mut received = Vec::new();
         let mut finished = false;
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while std::time::Instant::now() < deadline {
+        loop {
             let Ok((stream, _)) = squatter.accept() else {
                 // After status exits, drain any queued connections before stopping.
                 if finished {
                     break;
                 }
-                finished = exited.recv_timeout(std::time::Duration::from_millis(20)).is_ok();
+                finished = exited.recv_timeout(std::time::Duration::from_millis(20))
+                    == Err(std::sync::mpsc::RecvTimeoutError::Disconnected);
                 continue;
             };
             stream.set_nonblocking(false).unwrap();
@@ -589,7 +589,7 @@ fn status_never_sends_the_token_over_tcp() {
         .trim()
         .to_string();
     let out = acd(&dir).arg("status").output().unwrap();
-    done.send(()).expect("listener stopped before status exited");
+    drop(running);
     let received = thread.join().unwrap();
     assert!(!out.status.success(), "status succeeded against a squatter");
     let got = String::from_utf8_lossy(&received);
