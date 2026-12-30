@@ -111,10 +111,7 @@
 </script>
 
 <article
-  class="card"
-  class:selected
-  class:mobile
-  class:offline={!card.live}
+  class={["card", { selected, mobile, offline: !card.live }]}
   data-key={card.key}
   aria-busy={card.busy}
 >
@@ -151,7 +148,7 @@
   {#if pending}
     {#if isQuestion}
       {#if questionHeader}<div class="qhead">{questionHeader}</div>{/if}
-      <div class="question" class:clamped={!expanded} bind:this={questionEl}>
+      <div class={["question", { clamped: !expanded }]} bind:this={questionEl}>
         {#each questionParts as part, i (i)}<p>{part}</p>{/each}
       </div>
       {#if overflowing || expanded}
@@ -166,8 +163,8 @@
         <div class="detail">
           {#if cwd !== null}<div class="cwd"><span class="cwd-label">cwd</span><span class="cwd-path">{cwd}</span></div>{/if}
           {#each codeLines as line, i (i)}
-            {@const m = marker(line)}
-            <div class="line" class:kv={m === null && line.startsWith('"')}>
+            {const m = $derived(marker(line))}
+            <div class={["line", { kv: m === null && line.startsWith('"') }]}>
               {#if m}<span class="mk">{m.mk}</span>{m.rest}{:else}{line}{/if}
             </div>
           {/each}
@@ -182,11 +179,9 @@
       {#if pending.options.length > 0}
         <div class="options" role="group" aria-label="Answers">
           {#each pending.options as o, i (o.id)}
-            {@const ok = card.selectable_options.includes(o.id)}
+            {const ok = $derived(card.selectable_options.includes(o.id))}
             <button
-              class="option {effectClass(o.effect, ok)}"
-              class:primary={o.id === primaryId}
-              class:armed={armed === o.id}
+              class={["option", effectClass(o.effect, ok), { primary: o.id === primaryId, armed: armed === o.id }]}
               disabled={!ok}
               title={mobile ? undefined : ok ? (o.description ?? undefined) : "Not supported here"}
               onclick={() =>

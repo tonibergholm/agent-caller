@@ -398,7 +398,7 @@
     }, "Could not change hook-only agents");
 </script>
 
-<main class="settings" class:mobile>
+<main class={["settings", { mobile }]}>
   {#if mobile && onback}
     <!-- Touch: Settings is a view inside the inbox window, not a second window. -->
     <button class="back" type="button" bind:this={backButton} onclick={onback}><span aria-hidden="true">‹</span> Inbox</button>
@@ -433,7 +433,7 @@
           {#if m.endpoint.kind !== "local"}
             {#if confirming === m.key}
               <!-- Cancel takes Remove's place at the same width, so a double click cancels. -->
-              <button class="slot" use:focusNow onclick={() => cancelRemove(m.key)}>Cancel</button>
+              <button class="slot" {@attach focusNow} onclick={() => cancelRemove(m.key)}>Cancel</button>
               <button onclick={() => remove(m)}>Confirm remove</button>
             {:else}
               <button class="slot" bind:this={removeButtons[m.key]} onclick={() => remove(m)}>Remove</button>

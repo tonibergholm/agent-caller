@@ -18,9 +18,9 @@
   }
 </script>
 
-<div class="reply" class:mobile>
-  <textarea use:focus data-field="reply" bind:value aria-label={label} rows="3" aria-invalid={over}></textarea>
-  <span class="count" class:over>{bytes.toLocaleString()} / {MAX_BYTES.toLocaleString()} bytes</span>
+<div class={["reply", { mobile }]}>
+  <textarea {@attach focus} data-field="reply" bind:value aria-label={label} rows="3" aria-invalid={over}></textarea>
+  <span class={["count", { over }]}>{bytes.toLocaleString()} / {MAX_BYTES.toLocaleString()} bytes</span>
   {#if mobile}
     <!-- Touch has no Enter-to-send or Esc-to-cancel: both are buttons here. -->
     <div class="actions">

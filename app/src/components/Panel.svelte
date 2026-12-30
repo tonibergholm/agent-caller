@@ -313,8 +313,7 @@
 <!-- A click anywhere but the armed option itself drops the arm; the click
      that arms or sends runs after this capture handler. -->
 <main
-  class="panel"
-  class:mobile
+  class={["panel", { mobile }]}
   hidden={paused}
   inert={paused}
   onclickcapture={(e) => {
@@ -390,7 +389,7 @@
       </nav>
     {/if}
     {#if mobile && dotOpen !== null}
-      {@const open = machines.find((m) => m.key === dotOpen)}
+      {const open = $derived(machines.find((m) => m.key === dotOpen))}
       {#if open}<p class="dot-detail" role="status">{open.name}: {statusText(open.status)}</p>{/if}
     {/if}
   </div>
@@ -400,7 +399,7 @@
   {/if}
 
   {#each alerts as m (m.key)}
-    {@const reason = statusReason(m.status)}
+    {const reason = $derived(statusReason(m.status))}
     <div class="machine-alert" role="status" data-status={m.status.kind}>
       {m.name}: {statusKind(m.status)}{#if reason}<span class="reason">: {reason}</span>{/if}
       {#if m.status.kind === "offline"}<div>Check the connection and that acd is running. Retry in Settings.</div>{/if}
@@ -435,7 +434,7 @@
     <section aria-label="Done">
       <h2 class="sec done">
         <button class="toggle" aria-expanded={doneOpen} onclick={() => (doneOpen = !doneOpen)}>
-          <span class="chev" class:open={doneOpen} aria-hidden="true">›</span>
+          <span class={["chev", { open: doneOpen }]} aria-hidden="true">›</span>
           Done <span class="count">{secs.done.length}</span>
         </button>
       </h2>
