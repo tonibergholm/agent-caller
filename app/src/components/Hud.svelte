@@ -187,10 +187,10 @@
         <p class="status"><span class="pulse" aria-hidden="true"></span>Thinking</p>
         <p class="said">“{under.transcript}”</p>
       {:else if under.state === "confirm" || under.state === "countdown" || under.state === "sending"}
-        {@const p = under.proposal}
+        {const p = $derived(under.proposal)}
         <header class="target">
           <span class="agent">{p.target.agent}</span>
-          <span class="machine" class:off-screen={p.target.off_screen}>@ {p.target.machine}</span>
+          <span class={["machine", { "off-screen": p.target.off_screen }]}>@ {p.target.machine}</span>
           <span class="title" title={p.target.title}>{p.target.title}</span>
           {#if p.target.disambiguator}<span class="which">{p.target.disambiguator}</span>{/if}
         </header>
@@ -203,7 +203,7 @@
           <p class="status">{under.too_late_to_cancel ? "Already sent. It can't be undone." : "Sent. Waiting for the result."}</p>
         {/if}
       {:else if under.state === "which_one"}
-        {@const choiceId = under.choice_id}
+        {const choiceId = $derived(under.choice_id)}
         <p class="what">Which one?</p>
         <ol class="candidates">
           {#each under.candidates as c, i (c.card)}
@@ -211,7 +211,7 @@
               <button disabled={listening} onclick={() => choose(choiceId, i)}>
                 <kbd>{i + 1}</kbd>
                 <span class="agent">{c.agent}</span>
-                <span class="machine" class:off-screen={c.off_screen}>@ {c.machine}</span>
+                <span class={["machine", { "off-screen": c.off_screen }]}>@ {c.machine}</span>
                 <span class="title" title={c.title}>{c.title}</span>
                 {#if c.disambiguator}<span class="which">{c.disambiguator}</span>{/if}
                 {#if c.request}<span class="tag">{c.request}</span>{/if}
@@ -222,7 +222,7 @@
       {:else if under.state === "done"}
         <p class="status" aria-live="polite" data-outcome={under.outcome.kind}>{outcomeText(under.outcome)}</p>
       {:else if under.state === "error"}
-        {@const pane = privacyPane(under.refusal)}
+        {const pane = $derived(privacyPane(under.refusal))}
         <p class="status error" aria-live="polite">{refusalText[under.refusal]}</p>
         {#if under.transcript}<p class="said">“{under.transcript}”</p>{/if}
         {#if pane}<button class="link" onclick={() => quiet(api.openVoicePrivacy(pane))}>Open System Settings</button>{/if}
@@ -231,7 +231,7 @@
       {/if}
     </div>
     {#if hud.state === "confirm"}
-      {@const id = hud.proposal_id}
+      {const id = $derived(hud.proposal_id)}
       <div class="buttons">
         <button class="primary" disabled={tooLong} onclick={() => confirmStep(id)}>Confirm <kbd>⏎</kbd></button>
         <button onclick={cancel}>Cancel <kbd>Esc</kbd></button>
