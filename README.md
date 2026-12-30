@@ -465,8 +465,8 @@ cd app && npm ci && npm run verify   # macOS only
 
 CI runs the workspace on Ubuntu and macOS, the Windows and Android
 type-check (`just portability-check`) on Ubuntu, the Android shell's tests
-with a debug APK started on an emulator (`android-apk`), and the app on
-macOS.
+with a debug APK started on an emulator (`android-apk`), a type-check of the
+fuzz targets and the load tester's tests (`tools`), and the app on macOS.
 
 To preview the UI with sample data, run `npm ci` and `npm run dev` in
 `app/`, then open `/preview.html?scene=main` or
