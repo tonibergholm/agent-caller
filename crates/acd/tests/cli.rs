@@ -41,21 +41,6 @@ fn init_creates_one_private_bundle_and_repairs_it() {
 }
 
 #[test]
-fn client_token_rotation_keeps_the_tls_key() {
-    let dir = initialized();
-    let pin = pin_of(dir.path());
-    assert!(
-        acd(dir.path())
-            .args(["token", "rotate", "client"])
-            .output()
-            .unwrap()
-            .status
-            .success()
-    );
-    assert_eq!(pin_of(dir.path()), pin);
-}
-
-#[test]
 fn tls_rotate_changes_the_pin_and_advises_token_rotation_on_compromise() {
     let dir = initialized();
     let pin = pin_of(dir.path());
@@ -244,10 +229,9 @@ fn init_creates_private_files_and_is_repeatable() {
 }
 
 #[test]
-fn token_rotate_replaces_client_token() {
-    let tmp = tempfile::tempdir().unwrap();
-    let dir = tmp.path().join("acd");
-    assert!(acd(&dir).arg("init").output().unwrap().status.success());
+fn token_rotate_replaces_client_token_and_keeps_the_tls_key() {
+    let (_tmp, dir) = init_named();
+    let pin = pin_of(&dir);
     let before = std::fs::read_to_string(dir.join("client.token")).unwrap();
     assert!(
         acd(&dir)
@@ -258,6 +242,7 @@ fn token_rotate_replaces_client_token() {
             .success()
     );
     let after = std::fs::read_to_string(dir.join("client.token")).unwrap();
+    assert_eq!(pin_of(&dir), pin);
     assert_ne!(before, after);
     assert_eq!(mode(dir.join("client.token")), 0o600);
 }
@@ -551,18 +536,22 @@ fn trace_logs_never_contain_either_token() {
 #[test]
 fn status_never_sends_the_token_over_tcp() {
     use std::io::Read;
-    use std::sync::{Arc, Mutex};
     let squatter = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = squatter.local_addr().unwrap().port();
     squatter.set_nonblocking(true).unwrap();
-    let received = Arc::new(Mutex::new(Vec::<u8>::new()));
-    let seen = received.clone();
+    let (running, exited) = std::sync::mpsc::channel::<()>();
     // Completes the WebSocket handshake, so an old client would go on to send hello.
     let thread = std::thread::spawn(move || {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while std::time::Instant::now() < deadline {
+        let mut received = Vec::new();
+        let mut finished = false;
+        loop {
             let Ok((stream, _)) = squatter.accept() else {
-                std::thread::sleep(std::time::Duration::from_millis(20));
+                // After status exits, drain any queued connections before stopping.
+                if finished {
+                    break;
+                }
+                finished = exited.recv_timeout(std::time::Duration::from_millis(20))
+                    == Err(std::sync::mpsc::RecvTimeoutError::Disconnected);
                 continue;
             };
             stream.set_nonblocking(false).unwrap();
@@ -573,21 +562,20 @@ fn status_never_sends_the_token_over_tcp() {
             match tokio_tungstenite::tungstenite::accept(stream) {
                 Ok(mut ws) => {
                     while let Ok(m) = ws.read() {
-                        seen.lock().unwrap().extend_from_slice(&m.into_data());
+                        received.extend_from_slice(&m.into_data());
                     }
                 }
                 Err(_) => {
                     let mut rest = Vec::new();
                     let _ = raw.read_to_end(&mut rest);
-                    seen.lock().unwrap().extend_from_slice(&rest);
+                    received.extend_from_slice(&rest);
                 }
             }
         }
+        received
     });
 
-    let tmp = tempfile::tempdir().unwrap();
-    let dir = tmp.path().join("acd");
-    assert!(acd(&dir).arg("init").output().unwrap().status.success());
+    let (_tmp, dir) = init_named();
     std::fs::write(
         dir.join("config.toml"),
         format!(
@@ -601,9 +589,10 @@ fn status_never_sends_the_token_over_tcp() {
         .trim()
         .to_string();
     let out = acd(&dir).arg("status").output().unwrap();
-    thread.join().unwrap();
+    drop(running);
+    let received = thread.join().unwrap();
     assert!(!out.status.success(), "status succeeded against a squatter");
-    let got = String::from_utf8_lossy(&received.lock().unwrap()).into_owned();
+    let got = String::from_utf8_lossy(&received);
     assert!(!got.contains(&token), "the squatter received the token");
 }
 

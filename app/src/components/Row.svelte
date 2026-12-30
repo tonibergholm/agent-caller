@@ -36,7 +36,7 @@
   const changed = $derived(age(card.agent.state_since, now));
 </script>
 
-<div class="row" class:selected class:mobile class:offline={!card.live} class:dim={card.group === "done" || card.group === "idle"} data-key={card.key} aria-busy={card.busy}>
+<div class={["row", { selected, mobile, offline: !card.live, dim: card.group === "done" || card.group === "idle" }]} data-key={card.key} aria-busy={card.busy}>
   <div class="line">
     <span class="dot" data-state={state} aria-hidden="true"></span>
     <span class="title" title={mobile ? undefined : (card.agent.cwd ?? undefined)}>{card.agent.title}</span>

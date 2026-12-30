@@ -10,7 +10,7 @@
   const over = $derived(byteLength(value) > MAX_ANSWER_BYTES);
 </script>
 
-<div class="answer" class:over>
+<div class={["answer", { over }]}>
   <!-- Enter and Shift+Enter are handled by the panel (keys.ts), IME-safe. -->
   <textarea
     data-field="answer"

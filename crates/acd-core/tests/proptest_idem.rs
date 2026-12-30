@@ -153,22 +153,17 @@ fn deliver(c: &mut IdemCache, now: Instant, org: Origin, clients: &[String], n: 
 
 #[test]
 fn a_source_that_fills_its_own_quota_pushes_nothing_out_and_blocks_no_other_source() {
-    // The default limits. Source B delivers some commands; source A (many
-    // client ids, many commands) fills its per-source share; B's entries are
-    // still answered, B and the local socket are still admitted.
-    check("idem_one_source", 12, (1usize..40, 1u8..40, 1usize..4), |(b_count, a_hosts_hint, a_ids)| {
-        let mut c = IdemCache::new(TTL);
+    let check_quota = |mut c: IdemCache, quota: usize, b_count: usize, a_hosts_hint: u8, a_ids: usize| {
         let now = Instant::now();
         let b = Origin::net(IpAddr::V4(Ipv4Addr::new(10, 9, 9, 9)));
         let a = Origin::net(IpAddr::V4(Ipv4Addr::new(10, 1, 1, a_hosts_hint)));
         let b_clients: Vec<String> = (0..2).map(|i| format!("b{i}")).collect();
-        let a_clients: Vec<String> = (0..a_ids.max(1)).map(|i| format!("a{i}")).collect();
+        let a_clients: Vec<String> = (0..a_ids).map(|i| format!("a{i}")).collect();
         let (ran, _) = deliver(&mut c, now, b, &b_clients, b_count, "b");
         prop_assert_eq!(ran, b_count);
-        // A tries far more than its share.
-        let (a_ran, a_full) = deliver(&mut c, now, a, &a_clients, 3000, "a");
-        prop_assert!(a_ran <= IdemLimits::default().per_source, "{} commands from one source", a_ran);
-        prop_assert!(a_full > 0, "the flood was never refused");
+        // Fill the quota, then try one more command under each client id.
+        let counts = deliver(&mut c, now, a, &a_clients, quota + a_ids, "a");
+        prop_assert_eq!(counts, (quota, a_ids));
         // B's delivered commands are all still answered with their own result.
         for i in 0..b_count {
             let client = &b_clients[i % b_clients.len()];
@@ -182,6 +177,12 @@ fn a_source_that_fills_its_own_quota_pushes_nothing_out_and_blocks_no_other_sour
         prop_assert!(matches!(c.begin_from(&b_clients[0], b, "new-b", [2; 32], now), Begin::Run));
         prop_assert!(matches!(c.begin("local-client", "new-l", [2; 32], now), Begin::Run));
         Ok(())
+    };
+    // Exercise the full default once and vary the sources on a smaller table.
+    check_quota(IdemCache::new(TTL), IdemLimits::default().per_source, 39, 1, 3).unwrap();
+    check("idem_one_source", 12, (1usize..40, 1u8..40, 1usize..4), |(b_count, host, ids)| {
+        let limits = IdemLimits { per_source: 64, ..IdemLimits::default() };
+        check_quota(IdemCache::with_limits(TTL, limits), limits.per_source, b_count, host, ids)
     });
 }
 

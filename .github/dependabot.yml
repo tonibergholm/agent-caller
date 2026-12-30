@@ -25,6 +25,10 @@ updates:
       - /tools/loadtest
     schedule:
       interval: weekly
+    groups:
+      crates:
+        group-by: dependency-name
+        patterns: ["*"]
   # Both native shells consume the same JavaScript API.
   # Include every package so unrelated dependencies still get updates.
   - package-ecosystem: cargo

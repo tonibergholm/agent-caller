@@ -925,6 +925,8 @@ async fn a_pane_closed_and_redetected_is_a_new_agent() {
     let r = rig(fake).await;
     let id = r.id("w1:p1");
     let first = until("pane", || incarnation(&r, "w1:p1")).await;
+    // The initial list publishes the pane before the fake can deliver a close.
+    until("connected", || (*r.handle.health().borrow() == Health::Connected).then_some(())).await;
     r.core.observe(acd_core::Observation::RequestSeen(
         acd_core::testing::permission_obs(&id, "k1"),
     ));
