@@ -14,7 +14,7 @@
     "verify": "npm run check && npm test && swift test --package-path src-tauri/swift --skip LiveTests && npm run build && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings && cargo test --manifest-path src-tauri/Cargo.toml --locked && tauri build --bundles app --ci"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^6.0.0",
+    "@fontsource-variable/geist": "^6.0.1",
     "@fontsource-variable/jetbrains-mono": "^6.0.0",
     "@tauri-apps/api": "2.13.0"
   },
