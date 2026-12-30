@@ -1,9 +1,9 @@
 name: CI
 
 on:
-  # Branch pushes only. Tag pushes run this workflow through release.yml.
+  # Dependabot updates run on the PR. Release workflows call CI for tags.
   push:
-    branches: ['**']
+    branches: ['**', '!dependabot/**']
   pull_request:
   workflow_dispatch:
   # release.yml calls this workflow as its test gate.

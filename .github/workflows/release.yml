@@ -50,7 +50,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Version $version"
 
-  # The same test gate as every push (ci.yml). A release needs it to pass.
+  # The same test gate as pull requests (ci.yml). A release needs it to pass.
   # prepare and ci run in parallel. The build jobs need both.
   ci:
     uses: ./.github/workflows/ci.yml

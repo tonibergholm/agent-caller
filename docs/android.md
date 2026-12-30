@@ -92,7 +92,8 @@ ANDROID_NDK_HOME=/path/to/ndk just android-apk
 ```
 
 That path sets the NDK's clang as compiler and linker for both targets. CI's
-`android-apk` job builds it this way on every push and starts the result on
+`android-apk` job builds it this way on pull requests and non-Dependabot
+branch pushes and starts the result on
 an API 36 emulator (the `targetSdk`) with `apps/android/emulator-smoke.sh`: the native library
 loads and initializes and the first screen shows "No machine paired yet."; a
 start error, a crash or a dead process fails it. The window hierarchy (the app

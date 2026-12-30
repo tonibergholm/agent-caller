@@ -667,7 +667,8 @@ from the Rust types in this crate (regenerate with
 `UPDATE_SCHEMA=1 cargo test -p acd-protocol`). The `examples/` directory
 holds a golden message for every message type. `cargo test -p acd-protocol`
 checks that each one round-trips through the Rust types and validates
-against the committed schema; CI runs it on every push and pull request.
+against the committed schema. CI runs it on pull requests and non-Dependabot
+branch pushes.
 
 ## 8. Producer API (external source)
 
