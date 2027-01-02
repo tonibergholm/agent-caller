@@ -1,7 +1,7 @@
 # Choose where to run Agent Caller
 
 These recipes use the [source build](../../README.md#install-the-daemon).
-The demo and redacted report require a build newer than v0.10.0.
+The demo and redacted report require v0.11.0 or later.
 Use one account you control on each host. Containers, WSL and shared-user
 setups have not been qualified.
 

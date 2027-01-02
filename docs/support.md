@@ -1,6 +1,6 @@
 # Platform support
 
-This table covers v0.10.0. During the pre-release period, target the
+This table covers v0.11.0. During the pre-release period, target the
 latest published version for fixes. Report older versions when an upgrade
 fails. There is no separate backport branch. Features on `main` appear in
 the [unreleased changelog](../CHANGELOG.md) before they ship.
@@ -16,7 +16,7 @@ the [unreleased changelog](../CHANGELOG.md) before they ship.
 | [Push](push.md) | Optional relay and daemon support | No first-party device registration. |
 
 Upgrade the daemon and inboxes together, including the Omarchy plugin.
-The v0.10.0 daemon refuses answers without a request revision. The
+Daemons from v0.10.0 on refuse answers without a request revision. The
 v0.9.0 inbox [passed an option-answer check](research/2026-12-12-mixed-versions.md),
 but cannot send the agent incarnation required for some follow-ups.
 Keep the original terminal available during upgrades. Check

@@ -7,6 +7,8 @@ config and the `acd/1` protocol may change without a major version bump.
 
 ## [Unreleased]
 
+## [0.11.0] - 2027-01-02
+
 ### Added
 
 - Run `acd demo` to answer a sample question and check its receipt.
@@ -35,6 +37,14 @@ config and the `acd/1` protocol may change without a major version bump.
   a failure. Shortcuts left over from an earlier registration are ignored.
 - In Omarchy, Enter confirms the armed choice even when the shell handles
   keyboard activation.
+- Denying a Codex command through herdr is confirmed in the framed terminal
+  layout seen in Codex 0.177.4, instead of reported as uncertain.
+- acd no longer reconnects to T3 every few seconds when a large thread keeps
+  breaking the connection. Short connections back off up to 30 seconds, and
+  an optional lookup that was cut off waits before it runs again.
+- acd asks T3 for a recent window of each thread instead of its full history.
+  Threads with a long history could exceed the message size limit and drop
+  the connection. T3 servers that ignore the request still send everything.
 
 ### Changed
 
@@ -44,6 +54,8 @@ config and the `acd/1` protocol may change without a major version bump.
   change prevents hiding cards, use the countdown to cancel a pending answer.
 - Inboxes explain how to recover from incompatible versions and ask you to
   verify a changed server identity on the host before pairing again.
+- Android: an offline machine suggests checking the connection and that acd
+  is running on the host, above the original error.
 
 ## [0.10.0] - 2026-12-11
 
