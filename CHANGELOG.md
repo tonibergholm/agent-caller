@@ -56,6 +56,7 @@ config and the `acd/1` protocol may change without a major version bump.
   verify a changed server identity on the host before pairing again.
 - Android: an offline machine suggests checking the connection and that acd
   is running on the host, above the original error.
+- The Mac app includes the licences of its bundled fonts.
 
 ## [0.10.0] - 2026-12-11
 
