@@ -41,7 +41,9 @@ config and the `acd/1` protocol may change without a major version bump.
   layout seen in Codex 0.177.4, instead of reported as uncertain.
 - acd no longer reconnects to T3 every few seconds when a large thread keeps
   breaking the connection. Short connections back off up to 30 seconds, and
-  an optional lookup that was cut off waits before it runs again.
+  an optional lookup that was cut off waits before it runs again. A lookup
+  that hit the message size limit stays paused until the thread's provider
+  session changes or acd restarts.
 - acd asks T3 for a recent window of each thread instead of its full history.
   Threads with a long history could exceed the message size limit and drop
   the connection. T3 servers that ignore the request still send everything.
