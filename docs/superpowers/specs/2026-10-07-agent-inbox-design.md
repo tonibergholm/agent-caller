@@ -1654,7 +1654,9 @@ react to events, such as notifications.
 - Duplicate machine entries are identified and suppressed (D14).
 - The default hotkey is Control+Option+Space; the panel is non-activating and the app is `LSUIElement` (D15).
 - The IME guard is `isComposing || keyCode === 229` (D10).
-- macOS notifications use `mac-notification-sys` directly and unique ids (D12).
+- macOS notifications use `UNUserNotificationCenter` for both permission and
+  delivery, with unique ids (D12). Mixing in the older `NSUserNotificationCenter`
+  makes macOS 27 refuse the posts.
 
 **Configuration.**
 - Each machine has a name, an address (MagicDNS name or IP, plus port) and

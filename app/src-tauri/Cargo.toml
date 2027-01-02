@@ -34,21 +34,23 @@ serde_json = "1"
 tauri = { version = "=2.13.1", features = ["tray-icon"] }
 tauri-nspanel = "=2.1.1"
 tauri-plugin-global-shortcut = "=2.4.1"
-tauri-plugin-notification = "=2.8.1"
 tauri-plugin-clipboard-manager = "=2.5.0"
 tokio = { version = "1", features = ["full"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
+# Not on macOS: it pulls in the legacy notification API (see notify.rs).
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+tauri-plugin-notification = "=2.8.1"
+
 [target.'cfg(target_os = "macos")'.dependencies]
-mac-notification-sys = "=0.6.16"
 # Feature flags only (same versions as tauri-nspanel already pulls in): the
 # screen-parameter observer in panel.rs needs NSNotificationCenter blocks.
 block2 = "=0.6.2"
 objc2 = "=0.6.5"
 objc2-foundation = { version = "=0.3.2", features = ["block2", "NSBundle", "NSNotification", "NSOperation", "NSString"] }
-# Notification permission (notify.rs). Same versions notify-rust already locks.
-objc2-user-notifications = { version = "=0.3.2", features = ["UNUserNotificationCenter", "UNNotificationSettings", "block2"] }
+# Notification permission and delivery (notify.rs).
+objc2-user-notifications = { version = "=0.3.2", features = ["UNUserNotificationCenter", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationSettings", "UNNotificationTrigger", "block2"] }
 objc2-app-kit = { version = "=0.3.2", features = ["NSApplication"] }
 
 [dev-dependencies]

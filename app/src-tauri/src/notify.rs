@@ -28,6 +28,11 @@ pub fn authorization_from_status(raw: isize) -> Authorization {
 /// How long the permission button waits for the user to answer the prompt.
 const PROMPT_WAIT: std::time::Duration = std::time::Duration::from_secs(120);
 
+/// Call once at startup, before the first post.
+pub fn init() {
+    platform::show_while_active();
+}
+
 /// Asks macOS for notification permission at startup. Does nothing in an
 /// unbundled build. The answer is not awaited: startup must not block on it.
 pub fn request_authorization() {
@@ -92,32 +97,21 @@ pub async fn run(app: AppHandle, mut events: broadcast::Receiver<InboxEvent>) {
     }
 }
 
+/// How long a post waits for macOS to accept or refuse it.
 #[cfg(target_os = "macos")]
-pub fn init(app: &AppHandle) -> Result<(), String> {
-    // An unbundled dev build has no registered bundle id; post as Terminal,
-    // as tauri-plugin-notification does in dev.
-    let bundle = if tauri::is_dev() {
-        "com.apple.Terminal"
-    } else {
-        app.config().identifier.as_str()
-    };
-    mac_notification_sys::set_application(bundle)
-        .map_err(|error| format!("could not set notification application: {error}"))
-}
+const POST_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 
-#[cfg(not(target_os = "macos"))]
-pub fn init(_app: &AppHandle) -> Result<(), String> {
-    Ok(())
+/// macOS's answer to one post. No answer is a failure, never a success.
+#[cfg(target_os = "macos")]
+fn accepted(answer: &std::sync::mpsc::Receiver<Result<(), String>>, wait: std::time::Duration) -> Result<(), String> {
+    answer
+        .recv_timeout(wait)
+        .unwrap_or_else(|_| Err("macOS did not confirm the notification".to_owned()))
 }
 
 #[cfg(target_os = "macos")]
 fn show(_app: &AppHandle, title: &str, body: &str) -> Result<(), String> {
-    let mut notification = mac_notification_sys::Notification::new();
-    notification.title(title).message(body).asynchronous(true);
-    notification
-        .send()
-        .map(|_| ())
-        .map_err(|error| format!("macOS notification backend failed: {error}"))
+    platform::post(title, body)
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -132,26 +126,67 @@ fn show(app: &AppHandle, title: &str, body: &str) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-/// Permission through UNUserNotificationCenter. Delivery still goes through
-/// `mac-notification-sys` above; macOS applies the same per-app setting to both.
+/// Permission and delivery both go through UNUserNotificationCenter. macOS
+/// refuses posts through the older NSUserNotificationCenter from a process that
+/// has used this one, and does not tell the app.
 #[cfg(target_os = "macos")]
 mod platform {
-    use super::{Authorization, authorization_from_status};
-    use block2::RcBlock;
-    use objc2::runtime::Bool;
-    use objc2_foundation::{NSBundle, NSError};
+    use super::{Authorization, POST_WAIT, accepted, authorization_from_status};
+    use block2::{DynBlock, RcBlock};
+    use objc2::rc::Retained;
+    use objc2::runtime::{Bool, NSObject, NSObjectProtocol, ProtocolObject};
+    use objc2::{AnyThread, define_class, msg_send};
+    use objc2_foundation::{NSBundle, NSError, NSString, NSUUID};
     use objc2_user_notifications::{
-        UNAuthorizationOptions, UNNotificationSettings, UNUserNotificationCenter,
+        UNAuthorizationOptions, UNMutableNotificationContent, UNNotification,
+        UNNotificationPresentationOptions, UNNotificationRequest, UNNotificationSettings,
+        UNUserNotificationCenter, UNUserNotificationCenterDelegate,
     };
     use std::ptr::NonNull;
     use std::sync::mpsc;
     use std::time::Duration;
 
+    define_class!(
+        // SAFETY: NSObject has no subclassing requirements, and this has no Drop.
+        #[unsafe(super(NSObject))]
+        struct Presenter;
+
+        // SAFETY: NSObjectProtocol has no safety requirements.
+        unsafe impl NSObjectProtocol for Presenter {}
+
+        // SAFETY: the signature matches the protocol's.
+        unsafe impl UNUserNotificationCenterDelegate for Presenter {
+            #[unsafe(method(userNotificationCenter:willPresentNotification:withCompletionHandler:))]
+            fn will_present(
+                &self,
+                _center: &UNUserNotificationCenter,
+                _notification: &UNNotification,
+                answer: &DynBlock<dyn Fn(UNNotificationPresentationOptions)>,
+            ) {
+                answer.call((UNNotificationPresentationOptions::Banner | UNNotificationPresentationOptions::List,));
+            }
+        }
+    );
+
+    /// macOS hides the banners of the active app unless a delegate asks for
+    /// them. Clicking a banner makes this app active with its panel closed, so
+    /// without this the next request would go unnoticed.
+    pub fn show_while_active() {
+        if !bundled() {
+            return;
+        }
+        let presenter = Presenter::alloc().set_ivars(());
+        // SAFETY: plain NSObject initializer.
+        let presenter: Retained<Presenter> = unsafe { msg_send![super(presenter), init] };
+        UNUserNotificationCenter::currentNotificationCenter()
+            .setDelegate(Some(ProtocolObject::from_ref(&*presenter)));
+        // The center holds its delegate weakly; this one lives as long as the app.
+        std::mem::forget(presenter);
+    }
+
     /// `currentNotificationCenter` raises an Objective-C exception, which
     /// aborts the process, outside a bundle (`tauri dev`, unit-test binaries).
-    /// Those builds report `Unavailable`. The check uses the bundle path, not
-    /// `bundleIdentifier`: `set_application` swaps that method so it reports
-    /// an id even without a bundle.
+    /// Those builds report `Unavailable` and post nothing.
     fn bundled() -> bool {
         NSBundle::mainBundle().bundlePath().to_string().ends_with(".app")
     }
@@ -199,11 +234,40 @@ mod platform {
             Err(_) => Authorization::Unavailable,
         }
     }
+
+    /// Posts at once, without sound, under a new id so no post replaces
+    /// another. Blocks until macOS accepts or refuses it.
+    pub fn post(title: &str, body: &str) -> Result<(), String> {
+        if !bundled() {
+            return Err("macOS notifications need the app bundle".to_owned());
+        }
+        let content = UNMutableNotificationContent::new();
+        content.setTitle(&NSString::from_str(title));
+        content.setBody(&NSString::from_str(body));
+        let request = UNNotificationRequest::requestWithIdentifier_content_trigger(
+            &NSUUID::new().UUIDString(),
+            &content,
+            None,
+        );
+        let (tx, rx) = mpsc::channel();
+        let block = RcBlock::new(move |error: *mut NSError| {
+            // SAFETY: null, or an error that stays valid during this callback.
+            let _ = tx.send(match unsafe { error.as_ref() } {
+                None => Ok(()),
+                Some(e) => Err(format!("macOS refused the notification: {} {}", e.domain(), e.code())),
+            });
+        });
+        UNUserNotificationCenter::currentNotificationCenter()
+            .addNotificationRequest_withCompletionHandler(&request, Some(&block));
+        accepted(&rx, POST_WAIT)
+    }
 }
 
 #[cfg(not(target_os = "macos"))]
 mod platform {
     use super::Authorization;
+
+    pub fn show_while_active() {}
 
     pub fn request() -> Option<std::sync::mpsc::Receiver<bool>> {
         None
@@ -237,12 +301,36 @@ mod tests {
 
     #[test]
     #[cfg(target_os = "macos")]
-    fn the_unbundled_guard_holds_after_notify_init_installs_its_hook() {
-        // `notify::init` makes `bundleIdentifier` report an id even when
-        // unbundled; a guard that read that method would ask macOS and abort.
-        let _ = mac_notification_sys::set_application("com.apple.Terminal");
-        assert_eq!(platform::read(), Authorization::Unavailable);
-        assert!(platform::request().is_none());
+    fn a_post_macos_did_not_accept_is_an_error() {
+        use std::{sync::mpsc, time::Duration};
+        // An unbundled process cannot post, and must not claim it did.
+        assert!(platform::post("title", "body").is_err());
+
+        let answer = |sent: Option<Result<(), String>>| {
+            let (tx, rx) = mpsc::channel();
+            if let Some(sent) = sent {
+                tx.send(sent).unwrap();
+            }
+            // `tx` stays open, so a missing answer runs into the timeout.
+            let result = accepted(&rx, Duration::from_millis(10));
+            drop(tx);
+            result
+        };
+        assert_eq!(answer(Some(Ok(()))), Ok(()));
+        assert_eq!(answer(Some(Err("refused".into()))), Err("refused".into()));
+        assert!(answer(None).is_err());
+    }
+
+    /// Only a live check can show a banner. This keeps the mixed-API failure
+    /// out: on macOS the plugin links the older API next to this one.
+    #[test]
+    fn the_mac_app_does_not_link_the_legacy_notification_api() {
+        let manifest = include_str!("../Cargo.toml");
+        assert!(!manifest.contains("mac-notification-sys"));
+        let (_, rest) = manifest.split_once("[target.'cfg(not(target_os = \"macos\"))'.dependencies]").unwrap();
+        let elsewhere = rest.split("\n[").next().unwrap();
+        assert!(elsewhere.contains("tauri-plugin-notification"));
+        assert_eq!(manifest.matches("tauri-plugin-notification").count(), 1);
     }
 
     #[test]
