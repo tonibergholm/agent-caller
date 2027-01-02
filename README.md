@@ -27,7 +27,7 @@ The Mac app is the reference client. Any other client can speak `acd/1` to
 the same daemon. The protocol is in
 [`crates/acd-protocol/PROTOCOL.md`](crates/acd-protocol/PROTOCOL.md).
 
-> **Status: pre-release (0.10.0).** Each release is published on
+> **Status: pre-release (0.11.0).** Each release is published on
 > [GitHub Releases](https://github.com/tonibergholm/agent-caller/releases)
 > as a pre-release. The macOS binaries are ad-hoc signed, and the Mac app is
 > not notarized, so macOS asks you to confirm its first launch. The Linux
@@ -44,9 +44,10 @@ For a sample inbox, run `cd app && npm ci && npm run dev` from the
 repository root. Open `/preview.html?scene=main` on the URL Vite prints.
 This preview uses sample data and never sends an answer to a daemon.
 
-For a real round trip, [install the daemon](#install-the-daemon) from
-source and connect an inbox. Run `acd demo` on the daemon host. This
-command is new since v0.10.0. No hooks or model calls are needed.
+For a real round trip, install v0.11.0 or later from a
+[release](#install-a-release) or [source](#install-the-daemon) and connect
+an inbox. Run `acd demo` on the daemon host. No hooks or model calls are
+needed.
 
 In the **Agent Caller demo** card, choose **Green** within 60 seconds.
 The terminal should print
@@ -173,8 +174,8 @@ its build attestation with `gh attestation verify` when `gh` is installed, and
 installs the binaries into `~/.local/bin`:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/tonibergholm/agent-caller/v0.10.0/scripts/install.sh
-sh install.sh --tag v0.10.0
+curl -fsSLO https://raw.githubusercontent.com/tonibergholm/agent-caller/v0.11.0/scripts/install.sh
+sh install.sh --tag v0.11.0
 ```
 
 Open the `.dmg` and drag the app to Applications. Because the app is not
