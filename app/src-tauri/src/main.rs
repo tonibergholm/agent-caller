@@ -22,7 +22,7 @@ fn main() {
         .init();
 
     let builder = tauri::Builder::default();
-    // macOS posts through mac-notification-sys (notify.rs); elsewhere the
+    // macOS posts through UNUserNotificationCenter (notify.rs); elsewhere the
     // plugin is the backend and must be registered.
     #[cfg(not(target_os = "macos"))]
     let builder = builder.plugin(tauri_plugin_notification::init());
@@ -72,9 +72,7 @@ fn main() {
         ])
         .setup(|app| {
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-            if let Err(error) = notify::init(app.handle()) {
-                tracing::error!(%error, "could not initialize macOS notifications");
-            }
+            notify::init();
             // macOS prompts only while the state is not determined, so asking
             // on every start is the first-run request.
             notify::request_authorization();

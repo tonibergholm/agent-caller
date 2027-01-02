@@ -279,9 +279,9 @@ and `-local.md`). Core 1 to 8 and local F1 to F5 are fixed.
 - `mark_seen` has no test outside a runtime.
 - Concurrent `set_hotkey` calls can race.
 - Notification permission is requested at launch and its state shows in
-  Settings (`notify.rs`, `Settings.svelte`). Not verified on a bundled build:
-  check that the macOS prompt appears, that the state updates after it, and
-  that a notification is delivered once allowed.
+  Settings (`notify.rs`, `Settings.svelte`). Delivery once allowed was checked
+  on a bundled build on 2027-01-02 (macOS 27.3.1). Not verified: that the macOS
+  prompt appears on a first install, and that the state updates after it.
 - **Panel frame.** No unit test for `save_now`; the order of the
   screen-parameters notification and macOS's refit moves needs a runtime check
   with a display unplugged.
@@ -617,7 +617,7 @@ under timeouts.
 - Voice settings during a speech model download, failure and retry, and
   the old voice chord after a failed unregister.
 
-- Notification delivery on a bundled build, the Codex title fallback,
+- The first-run notification prompt, the Codex title fallback,
   `project.removed` payloads, rotating `Tip:` lines, Codex free text for
   providers other than Claude.
 - Hotkey failed-registration path and panel frame after an unplugged display.

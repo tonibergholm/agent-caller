@@ -19,6 +19,10 @@ config and the `acd/1` protocol may change without a major version bump.
 
 ### Fixed
 
+- The Mac app shows notifications again. It asked for permission through one
+  macOS API and posted through an older one, which macOS 27 refuses, so no
+  banner appeared although Settings said notifications were on. A refused
+  notification is now logged as an error.
 - If an external producer’s lease ends before it acknowledges an answer,
   the inbox keeps the “Not confirmed” warning visible without offering
   another answer.

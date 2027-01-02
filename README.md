@@ -312,7 +312,7 @@ threads are excluded from counts, the tray badge and notifications.
 Notifications appear for new requests while the panel is closed. The app
 asks macOS for notification permission at launch and Settings shows the
 state. If macOS does not show them, enable Agent Caller in System Settings →
-Notifications. This has not been checked on a bundled build yet.
+Notifications.
 
 ### Voice (macOS)
 
